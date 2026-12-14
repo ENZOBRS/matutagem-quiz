@@ -62,6 +62,34 @@ function startTimerBar(seconds) {
   }, 100);
 }
 
+// ---------- tela do celular acesa (Wake Lock) ----------
+
+let wakeLock = null;
+let keepAwake = false; // true enquanto a partida está rolando
+
+async function holdScreen() {
+  keepAwake = true;
+  // nem todo navegador tem o recurso, e só dá para pedir com a página visível
+  if (!navigator.wakeLock || wakeLock || document.visibilityState !== "visible") return;
+  try {
+    wakeLock = await navigator.wakeLock.request("screen");
+    wakeLock.onrelease = () => { wakeLock = null; };
+    if (!keepAwake) wakeLock.release(); // a partida acabou enquanto o pedido andava
+  } catch {
+    // o celular pode recusar (bateria fraca, por exemplo): o jogo segue normal
+  }
+}
+
+function releaseScreen() {
+  keepAwake = false;
+  wakeLock?.release();
+}
+
+// o navegador solta o Wake Lock quando a pessoa sai da aba: na volta, pede de novo
+document.addEventListener("visibilitychange", () => {
+  if (keepAwake && document.visibilityState === "visible") holdScreen();
+});
+
 // ---------- o que o jogador faz ----------
 
 $("createForm").onsubmit = event => {
@@ -81,6 +109,7 @@ socket.on("problem", message => { $("err").textContent = message; });
 
 socket.on("disconnect", () => {
   clearInterval(timerId);
+  releaseScreen();
   show("home");
   $("err").textContent = "A conexão caiu. Crie ou entre numa sala de novo.";
 });
@@ -91,6 +120,7 @@ socket.on("host", id => {
 });
 
 socket.on("lobby", room => {
+  releaseScreen();
   show("lobby");
   hostId = room.host;
   const isHost = hostId === socket.id;
@@ -104,6 +134,7 @@ socket.on("lobby", room => {
 });
 
 socket.on("question", data => {
+  holdScreen();
   show("game");
   myChoice = null;
   if (data.n === 1) $("score").textContent = "0 pts";
@@ -152,6 +183,7 @@ socket.on("reveal", data => {
 });
 
 socket.on("end", players => {
+  releaseScreen();
   show("end");
   drawScoreboard($("final"), players);
   updateEndScreen();

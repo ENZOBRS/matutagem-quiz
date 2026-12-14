@@ -108,6 +108,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ouro); outl
   border-radius: 99px;
 }
 .pilula.on { background: var(--dourado); border-color: #fff0b3; color: var(--vinho); }
+.aviso { font-size: 14px; font-weight: 700; color: var(--ouro); }
 
 /* ===== Pergunta ===== */
 .topo { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; font-size: 17px; }
