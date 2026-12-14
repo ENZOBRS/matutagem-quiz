@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Matutagem Quiz</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:ital,wght@0,500;0,700;0,800&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+ <!-- Tela 1: entrar -->
+ <section id="home">
+  <div class="bandeirinhas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1>Matutagem<br>Quiz</h1>
+  <p>Jogue em tempo real com os amigos. Um cria a sala, os outros entram com o código.</p>
+  <div class="painel">
+   <form id="createForm">
+    <label class="rotulo" for="name">Seu apelido</label>
+    <input id="name" placeholder="Como te chamam?" maxlength="16" autocomplete="nickname">
+    <button class="botao vermelho">Criar sala</button>
+   </form>
+   <form id="joinForm">
+    <label class="rotulo" for="code">Já tem um código?</label>
+    <input id="code" placeholder="Ex.: KXPT" maxlength="4" autocomplete="off">
+    <button class="botao ouro">Entrar na sala</button>
+   </form>
+   <p id="err" role="alert"></p>
+  </div>
+ </section>
+
+ <!-- Tela 2: sala -->
+ <section id="lobby" class="hidden">
+  <div>
+   <p>Código da sala. Passe pros amigos:</p>
+   <div class="codigo" id="roomcode"></div>
+   <p id="players"></p>
+  </div>
+  <div class="painel">
+   <div class="rotulo">Tema</div>
+   <div class="grupo" id="themes"></div>
+   <div class="rotulo">Dificuldade</div>
+   <div class="grupo" id="levels"></div>
+  </div>
+  <button class="botao vermelho" id="start">Começar jogo</button>
+  <p id="wait"></p>
+ </section>
+
+ <!-- Tela 3: pergunta -->
+ <section id="game" class="hidden">
+  <div class="topo"><span id="count"></span><span id="score"></span></div>
+  <div class="barra"><i id="timer"></i></div>
+  <h2 class="pergunta" id="question"></h2>
+  <div id="opts"></div>
+  <p id="msg" aria-live="polite"></p>
+  <ol class="placar" id="rank"></ol>
+ </section>
+
+ <!-- Tela 4: fim de jogo -->
+ <section id="end" class="hidden">
+  <h1>Fim de jogo</h1>
+  <div class="painel"><ol class="placar" id="final"></ol></div>
+  <button class="botao vermelho" id="again">Jogar de novo</button>
+  <p id="endwait"></p>
+ </section>
+</main>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="jogo.js"></script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+// O servidor é o juiz: guarda as salas, sorteia as perguntas e conta os pontos.
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const express = require("express");
+const { Server } = require("socket.io");
+
+// ---------- regras da partida ----------
+const SECONDS_PER_QUESTION = 15;
+const REVEAL_MS = 4000; // pausa mostrando a resposta certa
+const QUESTIONS_PER_GAME = 10;
+const POINTS_CORRECT = 100;
+const POINTS_PER_SECOND_LEFT = 4; // bônus de rapidez
+const LEVELS = ["facil", "medio", "dificil"]; // os mesmos nomes usados nas perguntas
+const DEFAULT_LEVEL = "medio";
+const DEFAULT_THEME = "conhecimentos-gerais";
+
+// ---------- temas: cada arquivo de perguntas/ vira um ----------
+const themes = new Map();
+const themesDir = path.join(__dirname, "perguntas");
+for (const file of fs.readdirSync(themesDir)) {
+  if (file.endsWith(".js")) themes.set(path.basename(file, ".js"), require(path.join(themesDir, file)));
+}
+
+const app = express();
+app.use(express.static(path.join(__dirname, "public")));
+const server = http.createServer(app);
+const io = new Server(server);
+
+const rooms = new Map(); // código da sala -> sala
+
+// ---------- ajudantes ----------
+
+// O que vem do navegador pode ser qualquer coisa. Só aceitamos texto.
+const asText = value => (typeof value === "string" ? value.trim() : "");
+
+// embaralha uma cópia da lista (método Fisher-Yates)
+function shuffle(list) {
+  const copy = list.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function newCode() {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // sem I e O, que parecem 1 e 0
+  let code;
+  do {
+    code = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join("");
+  } while (rooms.has(code));
+  return code;
+}
+
+// jogadores do maior para o menor placar
+function scoreboard(room) {
+  return [...room.players]
+    .map(([id, player]) => ({ id, name: player.name, score: player.score }))
+    .sort((a, b) => b.score - a.score);
+}
+
+function sendLobby(room) {
+  io.to(room.code).emit("lobby", {
+    code: room.code,
+    host: room.host,
+    players: scoreboard(room),
+    themes: [...themes].map(([id, theme]) => ({ id, name: theme.tema })),
+    theme: room.theme,
+    level: room.level
+  });
+}
+
+// ---------- andamento da partida ----------
+// estados da sala: lobby -> question -> reveal -> question ... -> end
+
+function nextQuestion(room) {
+  room.current++;
+  const question = room.questions[room.current];
+  if (!question) {
+    room.state = "end";
+    io.to(room.code).emit("end", scoreboard(room));
+    return;
+  }
+  room.state = "question";
+  room.startedAt = Date.now();
+  for (const player of room.players.values()) player.answered = false;
+  // a resposta certa fica só no servidor
+  io.to(room.code).emit("question", {
+    theme: themes.get(room.theme).tema,
+    n: room.current + 1,
+    total: room.questions.length,
+    text: question.pergunta,
+    opts: question.opcoes,
+    time: SECONDS_PER_QUESTION
+  });
+  room.timer = setTimeout(() => reveal(room), SECONDS_PER_QUESTION * 1000);
+}
+
+function reveal(room) {
+  clearTimeout(room.timer);
+  room.state = "reveal";
+  io.to(room.code).emit("reveal", { correct: room.questions[room.current].certa, board: scoreboard(room) });
+  room.timer = setTimeout(() => nextQuestion(room), REVEAL_MS);
+}
+
+function revealIfEveryoneAnswered(room) {
+  const everyone = [...room.players.values()].every(player => player.answered);
+  if (room.state === "question" && everyone) reveal(room);
+}
+
+// ---------- entrar e sair ----------
+
+const currentRoom = socket => rooms.get(socket.data.code);
+
+function leaveRoom(socket) {
+  const room = currentRoom(socket);
+  if (!room) return;
+  room.players.delete(socket.id);
+  socket.leave(room.code);
+  socket.data.code = undefined;
+
+  if (room.players.size === 0) { // sala vazia: apaga e para o cronômetro
+    clearTimeout(room.timer);
+    rooms.delete(room.code);
+    return;
+  }
+  if (room.host === socket.id) room.host = room.players.keys().next().value;
+  if (room.state === "lobby") return sendLobby(room);
+  io.to(room.code).emit("host", room.host);
+  revealIfEveryoneAnswered(room); // quem saiu podia ser o único que faltava
+}
+
+function enterRoom(socket, room, name) {
+  if (socket.data.code === room.code) return; // já está nesta sala
+  leaveRoom(socket); // uma pessoa só fica em uma sala
+  room.players.set(socket.id, { name: name.slice(0, 16) || "Jogador", score: 0, answered: false });
+  socket.join(room.code);
+  socket.data.code = room.code;
+  sendLobby(room);
+}
+
+// ---------- eventos que chegam do navegador ----------
+
+io.on("connection", socket => {
+  // devolve a sala só se este jogador for o dono e ela estiver no estado pedido
+  const myRoomAsHost = state => {
+    const room = currentRoom(socket);
+    return room && room.host === socket.id && room.state === state ? room : null;
+  };
+
+  socket.on("create", name => {
+    const room = {
+      code: newCode(), host: socket.id, players: new Map(), state: "lobby",
+      theme: DEFAULT_THEME, level: DEFAULT_LEVEL, questions: [], current: -1, timer: null
+    };
+    rooms.set(room.code, room);
+    enterRoom(socket, room, asText(name));
+  });
+
+  socket.on("join", data => {
+    const room = rooms.get(asText(data?.code).toUpperCase());
+    if (!room) return socket.emit("problem", "Sala não encontrada. Confira o código.");
+    if (room.state !== "lobby") return socket.emit("problem", "Essa partida já começou.");
+    enterRoom(socket, room, asText(data?.name));
+  });
+
+  socket.on("theme", id => {
+    const room = myRoomAsHost("lobby");
+    if (!room || !themes.has(id)) return;
+    room.theme = id;
+    sendLobby(room);
+  });
+
+  socket.on("level", level => {
+    const room = myRoomAsHost("lobby");
+    if (!room || !LEVELS.includes(level)) return;
+    room.level = level;
+    sendLobby(room);
+  });
+
+  socket.on("start", () => {
+    const room = myRoomAsHost("lobby");
+    if (!room) return;
+    const chosen = themes.get(room.theme).perguntas.filter(question => question.nivel === room.level);
+    room.questions = shuffle(chosen).slice(0, QUESTIONS_PER_GAME);
+    room.current = -1;
+    for (const player of room.players.values()) player.score = 0;
+    nextQuestion(room);
+  });
+
+  socket.on("answer", choice => {
+    const room = currentRoom(socket);
+    const player = room?.players.get(socket.id);
+    if (!player || room.state !== "question" || player.answered) return;
+    player.answered = true;
+    if (choice === room.questions[room.current].certa) {
+      const secondsLeft = Math.max(0, SECONDS_PER_QUESTION - (Date.now() - room.startedAt) / 1000);
+      player.score += POINTS_CORRECT + Math.round(secondsLeft * POINTS_PER_SECOND_LEFT);
+    }
+    socket.emit("locked");
+    revealIfEveryoneAnswered(room);
+  });
+
+  socket.on("again", () => {
+    const room = myRoomAsHost("end");
+    if (!room) return;
+    room.state = "lobby";
+    sendLobby(room);
+  });
+
+  socket.on("disconnect", () => leaveRoom(socket));
+});
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log("Quiz rodando na porta " + PORT));

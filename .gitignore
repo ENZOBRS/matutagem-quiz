@@ -1,0 +1,2 @@
+# bibliotecas baixadas: não vão para o GitHub, "npm install" baixa de novo
+node_modules/
