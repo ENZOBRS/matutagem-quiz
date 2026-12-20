@@ -6,6 +6,14 @@ const LEVELS = [{ id: "facil", name: "Fácil" }, { id: "medio", name: "Média" }
 let timerId = null;
 let myChoice = null; // posição da opção que escolhi, ou null
 let hostId = null;
+let inLobby = new Set(); // quem já apareceu na sala (para animar só quem chega)
+
+// começa com um boneco sorteado; a pessoa pode trocar
+const avatarIds = Object.keys(AVATARES);
+let myAvatar = avatarIds[Math.floor(Math.random() * avatarIds.length)];
+
+// quem pediu menos movimento no aparelho não vê as animações
+const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 // ---------- ajudantes de tela ----------
 
@@ -22,7 +30,30 @@ function element(tag, className, text) {
   return el;
 }
 
+// o innerHTML aqui só recebe os desenhos de avatares.js, nunca algo digitado
+function avatarEl(id, className = "boneco") {
+  const el = element("span", className);
+  el.innerHTML = desenharAvatar(id);
+  return el;
+}
+
 const displayName = player => (player.id === socket.id ? "Você" : player.name);
+
+// botões para escolher o boneco, na tela inicial
+function drawPicker() {
+  $("picker").replaceChildren(...avatarIds.map(id => {
+    const button = element("button", id === myAvatar ? "escolha on" : "escolha");
+    button.type = "button"; // para não enviar o formulário
+    button.title = AVATARES[id].nome;
+    button.setAttribute("aria-pressed", id === myAvatar);
+    button.append(avatarEl(id));
+    button.onclick = () => {
+      myAvatar = id;
+      drawPicker();
+    };
+    return button;
+  }));
+}
 
 // botões de tema e de dificuldade
 function drawChoices(box, items, chosen, event) {
@@ -35,14 +66,97 @@ function drawChoices(box, items, chosen, event) {
   }));
 }
 
-function drawScoreboard(list, players) {
-  list.replaceChildren(...players.map((player, i) => {
-    const row = element("li");
-    const who = element("span", "", `${i + 1}. ${displayName(player)}`);
-    if (player.exits) who.append(element("small", "saiu", `saiu da tela ${player.exits}x`));
-    row.append(who, element("span", "", `${player.score} pts`));
+// ---------- placar ----------
+
+// uma linha do placar: posição, boneco, nome, barra e pontos
+function scoreRow(player, position, best) {
+  const row = element("li", player.id === socket.id ? "eu" : "");
+  const who = element("span", "quem");
+  who.append(element("span", "nome", displayName(player)));
+  if (player.exits) who.append(element("small", "saiu", `saiu da tela ${player.exits}x`));
+  const track = element("span", "barrinha");
+  const fill = element("i");
+  fill.style.width = `${(player.score / best) * 100}%`;
+  track.append(fill);
+  who.append(track);
+  row.append(element("span", "pos", `${position}º`), avatarEl(player.avatar), who, element("span", "pts", `${player.score} pts`));
+  return row;
+}
+
+// faz o número subir de "from" até "to"
+function countUp(el, from, to) {
+  const start = performance.now();
+  const step = now => {
+    const progress = Math.min(1, (now - start) / 700);
+    el.textContent = `${Math.round(from + (to - from) * progress)} pts`;
+    if (progress < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// placar de fim de rodada: aparece na ordem antiga e as linhas trocam de lugar
+function drawRound(players) {
+  const list = $("rank");
+  const best = Math.max(1, ...players.map(p => p.score));
+  // coloca o "+120" de quem pontuou nesta rodada
+  const withGain = (row, gained) => {
+    if (gained) row.querySelector(".pts").before(element("span", "ganho", `+${gained}`));
     return row;
+  };
+  if (calm.matches) return list.replaceChildren(...players.map((p, i) => withGain(scoreRow(p, i + 1, best), p.gained)));
+
+  const before = [...players].sort((a, b) => (b.score - b.gained) - (a.score - a.gained));
+  const rows = new Map(before.map((player, i) => {
+    const row = scoreRow({ ...player, score: player.score - player.gained }, i + 1, best);
+    return [player.id, withGain(row, player.gained)];
   }));
+  list.replaceChildren(...rows.values());
+
+  setTimeout(() => {
+    if (!list.firstChild?.isConnected) return; // já veio a próxima pergunta
+    const oldTop = new Map([...rows].map(([id, row]) => [id, row.getBoundingClientRect().top]));
+    list.replaceChildren(...players.map(player => rows.get(player.id)));
+    players.forEach((player, i) => {
+      const row = rows.get(player.id);
+      row.querySelector(".pos").textContent = `${i + 1}º`;
+      row.querySelector(".barrinha i").style.width = `${(player.score / best) * 100}%`;
+      countUp(row.querySelector(".pts"), player.score - player.gained, player.score);
+      const moved = oldTop.get(player.id) - row.getBoundingClientRect().top;
+      if (moved) row.animate([{ transform: `translateY(${moved}px)` }, { transform: "none" }], { duration: 500, easing: "ease-in-out" });
+    });
+    list.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, 800);
+}
+
+// ---------- fim de jogo ----------
+
+// os três primeiros sobem no pódio; o resto fica em lista embaixo
+function drawEnd(players) {
+  const steps = [1, 0, 2].filter(i => players[i]).map(i => { // 2º, 1º, 3º
+    const player = players[i];
+    const step = element("div", `degrau lugar${i + 1}`);
+    step.append(avatarEl(player.avatar), element("span", "nome", displayName(player)), element("span", "pts", `${player.score} pts`));
+    if (player.exits) step.append(element("small", "saiu", `saiu da tela ${player.exits}x`));
+    step.append(element("span", "bloco", `${i + 1}º`));
+    return step;
+  });
+  $("podium").replaceChildren(...steps);
+  const best = Math.max(1, ...players.map(p => p.score));
+  $("final").replaceChildren(...players.slice(3).map((p, i) => scoreRow(p, i + 4, best)));
+}
+
+// chuva de bandeirinhas para comemorar
+function celebrate() {
+  if (calm.matches) return;
+  const colors = ["#ffd23f", "#e63946", "#2fbf71", "#4da3ff", "#fff"];
+  for (let i = 0; i < 40; i++) {
+    const flag = element("i", "confete");
+    flag.style.left = `${Math.random() * 100}vw`;
+    flag.style.background = colors[i % colors.length];
+    flag.style.animationDelay = `${1 + Math.random() * 1.2}s`;
+    flag.onanimationend = () => flag.remove();
+    document.body.append(flag);
+  }
 }
 
 // só quem criou a sala vê o botão de jogar de novo
@@ -57,9 +171,11 @@ function startTimerBar(seconds) {
   const end = Date.now() + total;
   clearInterval(timerId);
   $("timer").style.width = "100%";
+  $("timer").classList.remove("acabando");
   timerId = setInterval(() => {
     const left = Math.max(0, end - Date.now());
     $("timer").style.width = `${(left / total) * 100}%`;
+    $("timer").classList.toggle("acabando", left <= 3000);
     if (left === 0) clearInterval(timerId);
   }, 100);
 }
@@ -101,13 +217,15 @@ document.addEventListener("visibilitychange", () => {
 
 // ---------- o que o jogador faz ----------
 
+drawPicker();
+
 $("createForm").onsubmit = event => {
   event.preventDefault(); // sem isso o formulário recarrega a página
-  socket.emit("create", $("name").value);
+  socket.emit("create", { name: $("name").value, avatar: myAvatar });
 };
 $("joinForm").onsubmit = event => {
   event.preventDefault();
-  socket.emit("join", { code: $("code").value, name: $("name").value });
+  socket.emit("join", { code: $("code").value, name: $("name").value, avatar: myAvatar });
 };
 $("start").onclick = () => socket.emit("start");
 $("again").onclick = () => socket.emit("again");
@@ -119,6 +237,7 @@ socket.on("problem", message => { $("err").textContent = message; });
 socket.on("disconnect", () => {
   clearInterval(timerId);
   releaseScreen();
+  inLobby = new Set();
   show("home");
   $("err").textContent = "A conexão caiu. Crie ou entre numa sala de novo.";
 });
@@ -135,7 +254,12 @@ socket.on("lobby", room => {
   const isHost = hostId === socket.id;
   $("err").textContent = "";
   $("roomcode").textContent = room.code;
-  $("players").textContent = "Na sala: " + room.players.map(displayName).join(", ");
+  $("players").replaceChildren(...room.players.map(player => {
+    const item = element("li", inLobby.has(player.id) ? "" : "chegou");
+    item.append(avatarEl(player.avatar), element("span", "nome", displayName(player)));
+    return item;
+  }));
+  inLobby = new Set(room.players.map(player => player.id));
   drawChoices($("themes"), room.themes, room.theme, "theme");
   drawChoices($("levels"), LEVELS, room.level, "level");
   $("start").classList.toggle("hidden", !isHost);
@@ -147,13 +271,15 @@ socket.on("question", data => {
   show("game");
   myChoice = null;
   if (data.n === 1) $("score").textContent = "0 pts";
+  $("myavatar").innerHTML = desenharAvatar(myAvatar);
   $("count").textContent = `${data.theme} · ${data.n} de ${data.total}`;
   $("question").textContent = data.text;
   $("msg").textContent = "";
-  $("answered").textContent = "";
+  $("answered").replaceChildren();
   $("rank").replaceChildren();
   $("opts").replaceChildren(...data.opts.map((text, i) => {
     const button = element("button", "opt");
+    button.style.setProperty("--i", i); // cada opção entra um pouco depois da outra
     button.append(element("span", "num", i + 1), text);
     button.onclick = () => {
       myChoice = i;
@@ -171,13 +297,18 @@ socket.on("locked", () => {
 });
 
 socket.on("answered", ({ done, total }) => {
-  const names = done.map(displayName).join(", ");
-  $("answered").textContent = done.length ? `Já responderam (${done.length} de ${total}): ${names}` : "";
+  if (!done.length) return $("answered").replaceChildren();
+  const faces = done.map(player => {
+    const item = element("span", "ja");
+    item.append(avatarEl(player.avatar, "mini"), displayName(player));
+    return item;
+  });
+  $("answered").replaceChildren(element("p", "aviso", `Já responderam (${done.length} de ${total})`), ...faces);
 });
 
 socket.on("reveal", data => {
   clearInterval(timerId);
-  $("answered").textContent = "";
+  $("answered").replaceChildren();
   [...$("opts").children].forEach((button, i) => {
     button.disabled = true;
     const number = button.querySelector(".num");
@@ -193,7 +324,7 @@ socket.on("reveal", data => {
   });
   if (myChoice === null) $("msg").textContent = "Acabou o tempo.";
   else $("msg").textContent = myChoice === data.correct ? "Acertou!" : "Errou.";
-  drawScoreboard($("rank"), data.board);
+  drawRound(data.board);
   const me = data.board.find(player => player.id === socket.id);
   if (me) $("score").textContent = `${me.score} pts`;
 });
@@ -201,6 +332,7 @@ socket.on("reveal", data => {
 socket.on("end", players => {
   releaseScreen();
   show("end");
-  drawScoreboard($("final"), players);
+  drawEnd(players);
   updateEndScreen();
+  celebrate();
 });

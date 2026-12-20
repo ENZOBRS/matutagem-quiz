@@ -110,14 +110,32 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ouro); outl
 .pilula.on { background: var(--dourado); border-color: #fff0b3; color: var(--vinho); }
 .aviso { font-size: 14px; font-weight: 700; color: var(--ouro); }
 
+/* ===== Bonecos ===== */
+.boneco, .mini { flex: none; display: block; line-height: 0; }
+.boneco { width: 44px; height: 44px; }
+.mini { width: 26px; height: 26px; }
+.boneco svg, .mini svg { width: 100%; height: 100%; }
+
+.bonecos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; justify-items: center; }
+.escolha { padding: 3px; line-height: 0; background: none; border: 3px solid transparent; border-radius: 50%; transition: transform .15s; }
+.escolha .boneco { width: 56px; height: 56px; }
+.escolha.on { border-color: var(--ouro); transform: scale(1.12); }
+
+.turma { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.turma li { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; font-weight: 800; font-size: 14px; }
+.turma .boneco { width: 60px; height: 60px; }
+.turma .chegou { animation: pula .35s ease-out backwards; }
+.nome { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ===== Pergunta ===== */
 /* anti-cola: não deixa selecionar nem copiar a pergunta e as opções */
 #game { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.placar .saiu { display: block; font-size: 13px; opacity: .85; }
-.topo { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; font-size: 17px; }
+.topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 800; font-size: 17px; }
+.eu-topo { display: flex; align-items: center; gap: 8px; }
 #score { color: var(--ouro); white-space: nowrap; }
 .barra { height: 8px; overflow: hidden; background: rgba(255, 255, 255, .25); border-radius: 99px; }
 .barra i { display: block; width: 100%; height: 100%; background: var(--ouro); }
+.barra i.acabando { background: #ff4d5e; } /* últimos 3 segundos */
 
 .pergunta {
   margin: 0;
@@ -128,6 +146,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ouro); outl
   background: var(--vermelho);
   border: 2px solid #f3b8bd;
   border-radius: 6px;
+  animation: surge .25s ease-out;
 }
 
 #opts { display: flex; flex-direction: column; gap: 10px; }
@@ -142,6 +161,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ouro); outl
   background: var(--vermelho);
   border: 2px solid #f3b8bd;
   border-radius: 12px;
+  animation: entra .2s ease-out backwards;
+  animation-delay: calc(var(--i) * 45ms);
 }
 .num {
   flex: none;
@@ -155,22 +176,94 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ouro); outl
   border-radius: 50%;
 }
 .opt.mine { border-color: #fff; box-shadow: 0 0 0 3px var(--ouro); }
-.opt.ok { background: #13804f; border-color: #b8f5d6; }
-.opt.bad { background: #3a3d55; border-color: #c9cbe0; }
+.opt.ok { background: #13804f; border-color: #b8f5d6; animation: acerto .45s ease-out; }
+.opt.bad { background: #3a3d55; border-color: #c9cbe0; animation: erro .4s ease-in-out; }
 .opt.dim { opacity: .45; }
 #msg { min-height: 1.45em; font-weight: 700; color: #fff; }
 
+.responderam { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.responderam:empty { display: none; }
+.responderam p { width: 100%; }
+.ja { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; font-size: 14px; font-weight: 700; background: var(--azul); border-radius: 99px; animation: pula .3s ease-out; }
+
 /* ===== Placar ===== */
 .placar { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.placar:empty { display: none; }
 .placar li {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
   font-weight: 800;
   font-size: 18px;
   background: var(--azul);
   border: 2px solid var(--borda);
-  border-radius: 10px;
+  border-radius: 99px 12px 12px 99px; /* a ponta redonda abraça o boneco */
 }
-.placar li:first-child { background: var(--dourado); border-color: #fff0b3; color: var(--vinho); }
+.placar li.eu { border-color: #fff; }
+.placar#rank li:first-child { background: var(--dourado); border-color: #fff0b3; color: var(--vinho); }
+.pos { width: 2.2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.quem { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.saiu { font-size: 13px; opacity: .85; }
+.barrinha { height: 6px; overflow: hidden; background: rgba(255, 255, 255, .25); border-radius: 99px; }
+.barrinha i { display: block; height: 100%; background: currentColor; border-radius: 99px; transition: width .7s ease-out; }
+.ganho { flex: none; padding: 2px 8px; font-size: 14px; color: #06331f; background: #6ee7a8; border-radius: 99px; animation: pula .35s ease-out .1s backwards; }
+.placar .pts { flex: none; min-width: 4.6em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* telas bem estreitas: aperta a linha para o nome continuar aparecendo */
+@media (max-width: 340px) {
+  body { padding: 20px 12px; }
+  .placar li { gap: 6px; padding: 6px 8px; font-size: 15px; }
+  .placar .boneco { width: 32px; height: 32px; }
+  .placar .pts { min-width: 0; }
+  .ganho { padding: 2px 5px; font-size: 12px; }
+}
+
+/* ===== Pódio ===== */
+.podio { display: flex; justify-content: center; align-items: flex-end; gap: 8px; margin-top: 8px; }
+.degrau {
+  flex: 1;
+  max-width: 130px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  font-weight: 800;
+  animation: sobe .5s cubic-bezier(.2, 1.3, .4, 1) backwards;
+}
+.degrau .boneco { width: 64px; height: 64px; }
+.degrau .pts { font-size: 14px; color: var(--ouro); }
+.bloco { display: flex; justify-content: center; padding-top: 10px; width: 100%; font-size: 28px; font-style: italic; border-radius: 10px 10px 0 0; }
+/* 3º aparece primeiro, depois 2º, e o campeão por último */
+.lugar3 { animation-delay: .1s; }
+.lugar3 .bloco { height: 62px; background: linear-gradient(#e2955a, #9c5426); }
+.lugar2 { animation-delay: .45s; }
+.lugar2 .bloco { height: 90px; color: var(--azul); background: linear-gradient(#f4f6ff, #a9b1d6); }
+.lugar1 { animation-delay: .85s; }
+.lugar1 .boneco { width: 88px; height: 88px; filter: drop-shadow(0 0 10px rgba(255, 210, 63, .8)); }
+.lugar1 .bloco { height: 124px; color: var(--vinho); background: var(--dourado); }
+
+.confete {
+  position: fixed;
+  top: -24px;
+  width: 10px;
+  height: 14px;
+  pointer-events: none;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
+  animation: cai 2.6s ease-in forwards;
+}
+
+/* ===== Animações ===== */
+@keyframes surge { from { opacity: 0; transform: scale(.95); } }
+@keyframes entra { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes pula { from { opacity: 0; transform: scale(.4); } 70% { transform: scale(1.12); } }
+@keyframes acerto { 40% { transform: scale(1.04); } }
+@keyframes erro { 25% { transform: translateX(-8px); } 55% { transform: translateX(7px); } 80% { transform: translateX(-3px); } }
+@keyframes sobe { from { opacity: 0; transform: translateY(60px); } }
+@keyframes cai { to { transform: translateY(105vh) rotate(540deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

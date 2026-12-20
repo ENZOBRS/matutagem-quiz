@@ -18,6 +18,8 @@
    <form id="createForm">
     <label class="rotulo" for="name">Seu apelido</label>
     <input id="name" placeholder="Como te chamam?" maxlength="16" autocomplete="nickname">
+    <span class="rotulo" id="pickerLabel">Seu boneco</span>
+    <div class="bonecos" id="picker" role="group" aria-labelledby="pickerLabel"></div>
     <button class="botao vermelho">Criar sala</button>
    </form>
    <form id="joinForm">
@@ -34,8 +36,8 @@
   <div>
    <p>Código da sala. Passe pros amigos:</p>
    <div class="codigo" id="roomcode"></div>
-   <p id="players"></p>
   </div>
+  <ul class="turma" id="players" aria-label="Quem está na sala"></ul>
   <div class="painel">
    <div class="rotulo">Tema</div>
    <div class="grupo" id="themes"></div>
@@ -49,25 +51,27 @@
 
  <!-- Tela 3: pergunta -->
  <section id="game" class="hidden">
-  <div class="topo"><span id="count"></span><span id="score"></span></div>
+  <div class="topo"><span id="count"></span><span class="eu-topo"><span class="mini" id="myavatar"></span><span id="score"></span></span></div>
   <div class="barra"><i id="timer"></i></div>
   <h2 class="pergunta" id="question"></h2>
   <div id="opts"></div>
   <p id="msg" aria-live="polite"></p>
-  <p class="aviso" id="answered" aria-live="polite"></p>
+  <div class="responderam" id="answered" aria-live="polite"></div>
   <ol class="placar" id="rank"></ol>
  </section>
 
  <!-- Tela 4: fim de jogo -->
  <section id="end" class="hidden">
   <h1>Fim de jogo</h1>
-  <div class="painel"><ol class="placar" id="final"></ol></div>
+  <div class="podio" id="podium"></div>
+  <ol class="placar" id="final"></ol>
   <button class="botao vermelho" id="again">Jogar de novo</button>
   <p id="endwait"></p>
  </section>
 </main>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="avatares.js"></script>
 <script src="jogo.js"></script>
 </body>
 </html>

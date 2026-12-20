@@ -14,6 +14,7 @@ const POINTS_PER_SECOND_LEFT = 4; // bônus de rapidez
 const LEVELS = ["facil", "medio", "dificil"]; // os mesmos nomes usados nas perguntas
 const DEFAULT_LEVEL = "medio";
 const DEFAULT_THEME = "conhecimentos-gerais";
+const AVATAR_IDS = Object.keys(require("./public/avatares.js"));
 
 // ---------- temas: cada arquivo de perguntas/ vira um ----------
 const themes = new Map();
@@ -33,6 +34,7 @@ const rooms = new Map(); // código da sala -> sala
 
 // O que vem do navegador pode ser qualquer coisa. Só aceitamos texto.
 const asText = value => (typeof value === "string" ? value.trim() : "");
+const asAvatar = value => (AVATAR_IDS.includes(value) ? value : AVATAR_IDS[0]);
 
 // embaralha uma cópia da lista (método Fisher-Yates)
 function shuffle(list) {
@@ -56,7 +58,7 @@ function newCode() {
 // jogadores do maior para o menor placar
 function scoreboard(room) {
   return [...room.players]
-    .map(([id, player]) => ({ id, name: player.name, score: player.score, exits: player.exits }))
+    .map(([id, { name, avatar, score, gained, exits }]) => ({ id, name, avatar, score, gained, exits }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -84,7 +86,7 @@ function nextQuestion(room) {
   }
   room.state = "question";
   room.startedAt = Date.now();
-  for (const player of room.players.values()) player.answered = false;
+  for (const player of room.players.values()) Object.assign(player, { answered: false, gained: 0 });
   // a resposta certa fica só no servidor
   io.to(room.code).emit("question", {
     theme: themes.get(room.theme).tema,
@@ -107,7 +109,7 @@ function reveal(room) {
 // conta para a sala quem já respondeu, sem dizer qual opção marcou
 function sendAnswered(room) {
   const players = [...room.players];
-  const done = players.filter(([, player]) => player.answered).map(([id, player]) => ({ id, name: player.name }));
+  const done = players.filter(([, player]) => player.answered).map(([id, { name, avatar }]) => ({ id, name, avatar }));
   io.to(room.code).emit("answered", { done, total: players.length });
 }
 
@@ -139,10 +141,14 @@ function leaveRoom(socket) {
   revealIfEveryoneAnswered(room); // quem saiu podia ser o único que faltava
 }
 
-function enterRoom(socket, room, name) {
+// data é o que veio do navegador: { name, avatar }
+function enterRoom(socket, room, data) {
   if (socket.data.code === room.code) return; // já está nesta sala
   leaveRoom(socket); // uma pessoa só fica em uma sala
-  room.players.set(socket.id, { name: name.slice(0, 16) || "Jogador", score: 0, answered: false, exits: 0, leftAt: -1 });
+  room.players.set(socket.id, {
+    name: asText(data?.name).slice(0, 16) || "Jogador", avatar: asAvatar(data?.avatar),
+    score: 0, gained: 0, answered: false, exits: 0, leftAt: -1
+  });
   socket.join(room.code);
   socket.data.code = room.code;
   sendLobby(room);
@@ -157,20 +163,20 @@ io.on("connection", socket => {
     return room && room.host === socket.id && room.state === state ? room : null;
   };
 
-  socket.on("create", name => {
+  socket.on("create", data => {
     const room = {
       code: newCode(), host: socket.id, players: new Map(), state: "lobby",
       theme: DEFAULT_THEME, level: DEFAULT_LEVEL, questions: [], current: -1, timer: null
     };
     rooms.set(room.code, room);
-    enterRoom(socket, room, asText(name));
+    enterRoom(socket, room, data);
   });
 
   socket.on("join", data => {
     const room = rooms.get(asText(data?.code).toUpperCase());
     if (!room) return socket.emit("problem", "Sala não encontrada. Confira o código.");
     if (room.state !== "lobby") return socket.emit("problem", "Essa partida já começou.");
-    enterRoom(socket, room, asText(data?.name));
+    enterRoom(socket, room, data);
   });
 
   socket.on("theme", id => {
@@ -193,7 +199,7 @@ io.on("connection", socket => {
     const chosen = themes.get(room.theme).perguntas.filter(question => question.nivel === room.level);
     room.questions = shuffle(chosen).slice(0, QUESTIONS_PER_GAME);
     room.current = -1;
-    for (const player of room.players.values()) Object.assign(player, { score: 0, exits: 0, leftAt: -1 });
+    for (const player of room.players.values()) Object.assign(player, { score: 0, gained: 0, exits: 0, leftAt: -1 });
     nextQuestion(room);
   });
 
@@ -214,7 +220,8 @@ io.on("connection", socket => {
     player.answered = true;
     if (choice === room.questions[room.current].certa) {
       const secondsLeft = Math.max(0, SECONDS_PER_QUESTION - (Date.now() - room.startedAt) / 1000);
-      player.score += POINTS_CORRECT + Math.round(secondsLeft * POINTS_PER_SECOND_LEFT);
+      player.gained = POINTS_CORRECT + Math.round(secondsLeft * POINTS_PER_SECOND_LEFT);
+      player.score += player.gained;
     }
     socket.emit("locked");
     sendAnswered(room);
