@@ -69,16 +69,25 @@ function newCode() {
   return code;
 }
 
-// perguntas de um tema, no nível pedido, embaralhadas e com o nome do tema
-const themeQuestions = (theme, level) =>
-  shuffle(theme.perguntas.filter(question => question.nivel === level)).map(question => ({ ...question, tema: theme.tema }));
+// enunciados que já saíram (vale enquanto o servidor estiver ligado)
+const asked = new Set();
+
+// perguntas de um tema, no nível pedido: primeiro as que ainda não saíram
+function themeQuestions(theme, level) {
+  const pool = theme.perguntas.filter(question => question.nivel === level);
+  // quando todas já saíram, começa de novo
+  if (pool.every(question => asked.has(question.pergunta))) for (const question of pool) asked.delete(question.pergunta);
+  const fresh = shuffle(pool.filter(question => !asked.has(question.pergunta)));
+  const old = shuffle(pool.filter(question => asked.has(question.pergunta)));
+  return [...fresh, ...old].map(question => ({ ...question, tema: theme.tema }));
+}
 
 // tira uma de cada tema por vez, para nenhum tema dominar a partida
 function mixThemes(level, count) {
   const piles = shuffle([...themes.values()]).map(theme => themeQuestions(theme, level));
   const picked = [];
   while (picked.length < count && piles.some(pile => pile.length)) {
-    for (const pile of piles) if (pile.length && picked.length < count) picked.push(pile.pop());
+    for (const pile of piles) if (pile.length && picked.length < count) picked.push(pile.shift()); // do começo: as novas
   }
   return shuffle(picked);
 }
@@ -144,6 +153,7 @@ function nextQuestion(room) {
     });
     return;
   }
+  asked.add(question.pergunta); // só conta a pergunta que realmente apareceu
   for (const player of room.players.values()) {
     Object.assign(player, { answered: false, gained: 0, right: false, choice: null, skipped: false, bet: false, crowd: false });
   }
