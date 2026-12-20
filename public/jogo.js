@@ -3,10 +3,20 @@ const socket = io();
 const $ = id => document.getElementById(id);
 const LEVELS = [{ id: "facil", name: "Fácil" }, { id: "medio", name: "Média" }, { id: "dificil", name: "Difícil" }];
 
+const MODES = [{ id: "todos", name: "Todos contra todos" }, { id: "duplas", name: "Duplas 2x2" }];
+const TEAMS = { a: "Vermelho", b: "Verde" };
+
 let timerId = null;
 let myChoice = null; // posição da opção que escolhi, ou null
 let hostId = null;
 let inLobby = new Set(); // quem já apareceu na sala (para animar só quem chega)
+let results = []; // meu resultado em cada pergunta: "ok" ou "bad" (acende as lâmpadas)
+let question = { n: 0, total: 0 }; // pergunta em que estamos
+let lastTeams = null; // placar dos times na rodada anterior
+let countdownId = null;
+
+// cor da etiqueta de cada tema
+const THEME_COLORS = { "Ciência": "#5ee0ff", "Geografia": "#6ee7a8", "História": "#ffab6b", "Conhecimentos gerais": "#ffd23f" };
 
 // começa com um boneco sorteado; a pessoa pode trocar
 const avatarIds = Object.keys(AVATARES);
@@ -19,7 +29,7 @@ const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 // mostra uma tela e esconde as outras
 function show(screen) {
-  for (const id of ["home", "lobby", "game", "end"]) $(id).classList.toggle("hidden", id !== screen);
+  for (const id of ["home", "lobby", "versus", "game", "end"]) $(id).classList.toggle("hidden", id !== screen);
   window.scrollTo(0, 0);
 }
 
@@ -66,6 +76,105 @@ function drawChoices(box, items, chosen, event) {
   }));
 }
 
+// ---------- sala ----------
+
+// um jogador na sala: boneco e nome
+function memberItem(player) {
+  const item = element("li", inLobby.has(player.id) ? "" : "chegou");
+  item.append(avatarEl(player.avatar), element("span", "nome", displayName(player)));
+  return item;
+}
+
+// no 2x2, uma caixa por time, mostrando as vagas que faltam
+function drawTeams(players, visible) {
+  $("teams").classList.toggle("hidden", !visible);
+  if (!visible) return $("teams").replaceChildren();
+  $("teams").replaceChildren(...Object.entries(TEAMS).map(([team, name]) => {
+    const box = element("div", `time time-${team}`);
+    const list = element("ul", "turma");
+    const members = players.filter(player => player.team === team);
+    list.append(...members.map(memberItem));
+    for (let i = members.length; i < 2; i++) list.append(element("li", "vaga", "vaga"));
+    box.append(element("h2", "", `Time ${name}`), list);
+    return box;
+  }));
+}
+
+// ---------- times ----------
+
+// os bonecos de cada time nas pontas do cabo de guerra
+function drawPullers(players) {
+  for (const team of Object.keys(TEAMS)) {
+    $(`pull-${team}`).replaceChildren(...players.filter(p => p.team === team).map(p => avatarEl(p.avatar)));
+  }
+}
+
+// cabo de guerra: o laço vai para o lado do time que está na frente
+function drawTug(teams) {
+  $("tug").classList.toggle("hidden", !teams);
+  if (!teams) return;
+  for (const team of Object.keys(TEAMS)) {
+    $(`pts-${team}`).textContent = teams[team];
+    const side = $(`pts-${team}`).parentElement;
+    side.classList.remove("puxou");
+    if (lastTeams && teams[team] > lastTeams[team]) {
+      void side.offsetWidth; // força o navegador a recomeçar a animação
+      side.classList.add("puxou");
+    }
+  }
+  // 1500 pontos de vantagem levam o laço até o fim da corda
+  const pull = Math.max(-1, Math.min(1, (teams.b - teams.a) / 1500));
+  $("knot").style.left = `${50 + pull * 44}%`;
+  lastTeams = { ...teams };
+}
+
+// apresentação dos times, com contagem regressiva
+function drawVersus(players, seconds) {
+  for (const [team, name] of Object.entries(TEAMS)) {
+    const list = element("ul", "turma");
+    list.append(...players.filter(p => p.team === team).map(player => {
+      const item = element("li");
+      item.append(avatarEl(player.avatar), element("span", "nome", displayName(player)));
+      return item;
+    }));
+    $(`vs-${team}`).replaceChildren(element("h2", "", `Time ${name}`), list);
+  }
+  let left = Math.floor(seconds);
+  const tick = () => {
+    $("countdown").replaceChildren(element("span", "", left > 0 ? left : "Já!"));
+    if (left-- <= 0) clearInterval(countdownId);
+  };
+  clearInterval(countdownId);
+  tick();
+  countdownId = setInterval(tick, 1000);
+}
+
+// uma lâmpada para cada pergunta
+function drawProgress() {
+  $("progress").replaceChildren(...Array.from({ length: question.total }, (_, i) =>
+    element("i", results[i] || (i === question.n - 1 ? "agora" : ""))));
+}
+
+// quem ganhou, no fim do 2x2
+function drawTeamResult(players, teams) {
+  $("teamresult").classList.toggle("hidden", !teams);
+  if (!teams) return;
+  const order = teams.b > teams.a ? ["b", "a"] : ["a", "b"];
+  const title = teams.a === teams.b ? "Empate!" : `Time ${TEAMS[order[0]]} venceu!`;
+  const cards = order.map(team => {
+    const card = element("div", `time time-${team}`);
+    const list = element("ul", "turma");
+    list.append(...players.filter(player => player.team === team).map(player => {
+      const item = element("li");
+      item.append(avatarEl(player.avatar), element("span", "nome", displayName(player)));
+      return item;
+    }));
+    card.append(element("h2", "", `Time ${TEAMS[team]}`), element("strong", "", `${teams[team]} pts`), list);
+    return card;
+  });
+  $("teamresult").replaceChildren(element("p", "titulo", title), ...cards);
+}
+
 // ---------- placar ----------
 
 // uma linha do placar: posição, boneco, nome, barra e pontos
@@ -73,6 +182,10 @@ function scoreRow(player, position, best) {
   const row = element("li", player.id === socket.id ? "eu" : "");
   const who = element("span", "quem");
   who.append(element("span", "nome", displayName(player)));
+  if (player.team) {
+    row.classList.add(`time-${player.team}`);
+    who.append(element("small", "de-time", TEAMS[player.team]));
+  }
   if (player.exits) who.append(element("small", "saiu", `saiu da tela ${player.exits}x`));
   const track = element("span", "barrinha");
   const fill = element("i");
@@ -140,6 +253,7 @@ function drawTable(players, total) {
     const line = element("span", "jogador");
     line.append(element("span", "pos", `${i + 1}º`), avatarEl(player.avatar, "mini"), element("span", "nome", displayName(player)));
     who.append(line);
+    if (player.team) who.append(element("small", `de-time time-${player.team}`, TEAMS[player.team]));
     if (player.exits) who.append(element("small", "saiu", `saiu da tela ${player.exits}x`));
     row.append(who, element("td", "", player.score), element("td", "", `${player.hits}/${total}`), element("td", "", secondsText(player.fastest)));
     return row;
@@ -164,8 +278,10 @@ function drawHighlights(players, total) {
   }));
 }
 
-// tema, pódio, tabela e destaques
-function drawEnd({ board: players, theme, level, total }) {
+// tema, pódio (ou times), tabela e destaques
+function drawEnd({ board: players, teams, theme, level, total }) {
+  drawTeamResult(players, teams);
+  $("podium").classList.toggle("hidden", !!teams);
   const levelName = LEVELS.find(item => item.id === level)?.name.toLowerCase();
   $("matchinfo").textContent = `Tema: ${theme}. Dificuldade ${levelName}, ${total} perguntas.`;
   drawTable(players, total);
@@ -202,18 +318,20 @@ function updateEndScreen() {
   $("endwait").textContent = isHost ? "" : "Esperando quem criou a sala...";
 }
 
-function startTimerBar(seconds) {
+// relógio redondo: o aro esvazia e o número conta os segundos
+function startClock(seconds) {
   const total = seconds * 1000;
   const end = Date.now() + total;
-  clearInterval(timerId);
-  $("timer").style.width = "100%";
-  $("timer").classList.remove("acabando");
-  timerId = setInterval(() => {
+  const draw = () => {
     const left = Math.max(0, end - Date.now());
-    $("timer").style.width = `${(left / total) * 100}%`;
-    $("timer").classList.toggle("acabando", left <= 3000);
+    $("timer").style.setProperty("--p", (left / total) * 100);
+    $("seconds").textContent = Math.ceil(left / 1000);
+    $("timer").classList.toggle("acabando", left > 0 && left <= 3000);
     if (left === 0) clearInterval(timerId);
-  }, 100);
+  };
+  clearInterval(timerId);
+  draw();
+  timerId = setInterval(draw, 100);
 }
 
 // ---------- tela do celular acesa (Wake Lock) ----------
@@ -264,6 +382,7 @@ $("joinForm").onsubmit = event => {
   socket.emit("join", { code: $("code").value, name: $("name").value, avatar: myAvatar });
 };
 $("start").onclick = () => socket.emit("start");
+$("swap").onclick = () => socket.emit("swapTeams");
 $("again").onclick = () => socket.emit("again");
 
 // ---------- o que o servidor avisa ----------
@@ -272,6 +391,7 @@ socket.on("problem", message => { $("err").textContent = message; });
 
 socket.on("disconnect", () => {
   clearInterval(timerId);
+  clearInterval(countdownId);
   releaseScreen();
   inLobby = new Set();
   show("home");
@@ -290,27 +410,57 @@ socket.on("lobby", room => {
   const isHost = hostId === socket.id;
   $("err").textContent = "";
   $("roomcode").textContent = room.code;
-  $("players").replaceChildren(...room.players.map(player => {
-    const item = element("li", inLobby.has(player.id) ? "" : "chegou");
-    item.append(avatarEl(player.avatar), element("span", "nome", displayName(player)));
-    return item;
-  }));
+  const teamMode = room.mode === "duplas";
+  drawTeams(room.players, teamMode);
+  // no 2x2 não se escolhe tema: entram todos
+  $("themes").classList.toggle("hidden", teamMode);
+  $("themes").previousElementSibling.classList.toggle("hidden", teamMode);
+  $("mixinfo").classList.toggle("hidden", !teamMode);
+  // no 2x2, a lista solta só mostra quem ficou sem time
+  $("players").replaceChildren(...room.players.filter(player => !player.team).map(memberItem));
   inLobby = new Set(room.players.map(player => player.id));
+  drawChoices($("modes"), MODES, room.mode, "mode");
   drawChoices($("themes"), room.themes, room.theme, "theme");
   drawChoices($("levels"), LEVELS, room.level, "level");
   $("start").classList.toggle("hidden", !isHost);
-  $("wait").textContent = isHost ? "" : "Esperando quem criou a sala começar...";
+  const missing = teamMode ? 4 - room.players.length : 0;
+  $("start").disabled = missing !== 0;
+  $("swap").classList.toggle("hidden", !(isHost && teamMode && missing === 0));
+  if (missing > 0) $("wait").textContent = `O 2x2 precisa de 4 jogadores. ${missing === 1 ? "Falta 1" : `Faltam ${missing}`}.`;
+  else if (missing < 0) $("wait").textContent = "O 2x2 é só com 4 jogadores. Tem gente sobrando.";
+  else $("wait").textContent = isHost ? "" : "Esperando quem criou a sala começar...";
+});
+
+socket.on("versus", ({ board, seconds }) => {
+  holdScreen();
+  show("versus");
+  lastTeams = null;
+  drawVersus(board, seconds);
+  drawPullers(board);
 });
 
 socket.on("question", data => {
   holdScreen();
+  clearInterval(countdownId);
   show("game");
   myChoice = null;
-  if (data.n === 1) $("score").textContent = "0 pts";
+  question = { n: data.n, total: data.total };
+  if (data.n === 1) {
+    $("score").textContent = "0 pts";
+    results = [];
+    lastTeams = null;
+  }
   $("myavatar").innerHTML = desenharAvatar(myAvatar);
-  $("count").textContent = `${data.theme} · ${data.n} de ${data.total}`;
-  $("question").textContent = data.text;
+  $("theme").textContent = data.theme;
+  $("theme").style.setProperty("--cor-tema", THEME_COLORS[data.theme] || "#ffd23f");
+  $("count").textContent = `${data.n} de ${data.total}`;
+  drawProgress();
+  // recria o elemento da pergunta para a animação de entrada rodar de novo
+  const banner = $("question").cloneNode(false);
+  banner.textContent = data.text;
+  $("question").replaceWith(banner);
   $("msg").textContent = "";
+  $("msg").className = "";
   $("answered").replaceChildren();
   $("rank").replaceChildren();
   $("opts").replaceChildren(...data.opts.map((text, i) => {
@@ -324,7 +474,8 @@ socket.on("question", data => {
     };
     return button;
   }));
-  startTimerBar(data.time);
+  drawTug(data.teams);
+  startClock(data.time);
 });
 
 socket.on("locked", () => {
@@ -358,10 +509,16 @@ socket.on("reveal", data => {
       button.classList.add("dim");
     }
   });
-  if (myChoice === null) $("msg").textContent = "Acabou o tempo.";
-  else $("msg").textContent = myChoice === data.correct ? "Acertou!" : "Errou.";
-  drawRound(data.board);
   const me = data.board.find(player => player.id === socket.id);
+  const right = myChoice === data.correct;
+  results[question.n - 1] = right ? "ok" : "bad";
+  drawProgress();
+  if (right) $("msg").textContent = `Acertou! +${me.gained}`;
+  else $("msg").textContent = myChoice === null ? "Acabou o tempo" : "Errou";
+  $("msg").className = right ? "acertou" : "errou";
+  drawPullers(data.board);
+  drawTug(data.teams);
+  drawRound(data.board);
   if (me) $("score").textContent = `${me.score} pts`;
 });
 

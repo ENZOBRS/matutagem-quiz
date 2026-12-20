@@ -9,11 +9,17 @@ const { Server } = require("socket.io");
 const SECONDS_PER_QUESTION = 10;
 const REVEAL_MS = 4000; // pausa mostrando a resposta certa
 const QUESTIONS_PER_GAME = 10;
+const QUESTIONS_TEAM_GAME = 20; // o 2x2 é mais longo e mistura todos os temas
+const VERSUS_MS = 3500; // apresentação dos times antes da primeira pergunta
 const POINTS_CORRECT = 100;
 const POINTS_PER_SECOND_LEFT = 4; // bônus de rapidez
 const LEVELS = ["facil", "medio", "dificil"]; // os mesmos nomes usados nas perguntas
 const DEFAULT_LEVEL = "medio";
 const DEFAULT_THEME = "conhecimentos-gerais";
+const MODES = ["todos", "duplas"]; // todos contra todos, ou 2x2
+const TEAM_PLAYERS = 4; // o 2x2 precisa de exatamente 4
+// com 4 jogadores só existem 3 jeitos de formar as duplas (times "a" e "b")
+const PAIRINGS = [["a", "a", "b", "b"], ["a", "b", "a", "b"], ["a", "b", "b", "a"]];
 const AVATAR_IDS = Object.keys(require("./public/avatares.js"));
 
 // ---------- temas: cada arquivo de perguntas/ vira um ----------
@@ -55,11 +61,25 @@ function newCode() {
   return code;
 }
 
+// perguntas de um tema, no nível pedido, embaralhadas e com o nome do tema
+const themeQuestions = (theme, level) =>
+  shuffle(theme.perguntas.filter(question => question.nivel === level)).map(question => ({ ...question, tema: theme.tema }));
+
+// tira uma de cada tema por vez, para nenhum tema dominar a partida
+function mixThemes(level, count) {
+  const piles = shuffle([...themes.values()]).map(theme => themeQuestions(theme, level));
+  const picked = [];
+  while (picked.length < count && piles.some(pile => pile.length)) {
+    for (const pile of piles) if (pile.length && picked.length < count) picked.push(pile.pop());
+  }
+  return shuffle(picked);
+}
+
 // jogadores do maior para o menor placar
 function scoreboard(room) {
   return [...room.players]
-    .map(([id, { name, avatar, score, gained, exits, hits, bestStreak, fastest }]) =>
-      ({ id, name, avatar, score, gained, exits, hits, bestStreak, fastest }))
+    .map(([id, { name, avatar, team, score, gained, exits, hits, bestStreak, fastest }]) =>
+      ({ id, name, avatar, team, score, gained, exits, hits, bestStreak, fastest }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -72,14 +92,26 @@ const freshStats = () => ({
   fastest: null  // acerto mais rápido, em segundos
 });
 
+// placar dos times, ou null quando é todos contra todos
+const teamScores = room => (room.mode === "duplas" ? room.teamScore : null);
+
+// no 2x2, o time sai da ordem de entrada e da formação de duplas escolhida
+function assignTeams(room) {
+  [...room.players.values()].forEach((player, i) => {
+    player.team = room.mode === "duplas" ? PAIRINGS[room.pairing][i] ?? null : null;
+  });
+}
+
 function sendLobby(room) {
+  assignTeams(room);
   io.to(room.code).emit("lobby", {
     code: room.code,
     host: room.host,
     players: scoreboard(room),
     themes: [...themes].map(([id, theme]) => ({ id, name: theme.tema })),
     theme: room.theme,
-    level: room.level
+    level: room.level,
+    mode: room.mode
   });
 }
 
@@ -93,7 +125,8 @@ function nextQuestion(room) {
     room.state = "end";
     io.to(room.code).emit("end", {
       board: scoreboard(room),
-      theme: themes.get(room.theme).tema,
+      teams: teamScores(room),
+      theme: room.mode === "duplas" ? "Todos os temas" : themes.get(room.theme).tema,
       level: room.level,
       total: room.questions.length
     });
@@ -104,12 +137,13 @@ function nextQuestion(room) {
   for (const player of room.players.values()) Object.assign(player, { answered: false, gained: 0 });
   // a resposta certa fica só no servidor
   io.to(room.code).emit("question", {
-    theme: themes.get(room.theme).tema,
+    theme: question.tema,
     n: room.current + 1,
     total: room.questions.length,
     text: question.pergunta,
     opts: question.opcoes,
-    time: SECONDS_PER_QUESTION
+    time: SECONDS_PER_QUESTION,
+    teams: teamScores(room)
   });
   room.timer = setTimeout(() => reveal(room), SECONDS_PER_QUESTION * 1000);
 }
@@ -119,7 +153,7 @@ function reveal(room) {
   room.state = "reveal";
   // quem errou ou não respondeu perde a sequência
   for (const player of room.players.values()) if (!player.gained) player.streak = 0;
-  io.to(room.code).emit("reveal", { correct: room.questions[room.current].certa, board: scoreboard(room) });
+  io.to(room.code).emit("reveal", { correct: room.questions[room.current].certa, board: scoreboard(room), teams: teamScores(room) });
   room.timer = setTimeout(() => nextQuestion(room), REVEAL_MS);
 }
 
@@ -183,7 +217,7 @@ io.on("connection", socket => {
   socket.on("create", data => {
     const room = {
       code: newCode(), host: socket.id, players: new Map(), state: "lobby",
-      theme: DEFAULT_THEME, level: DEFAULT_LEVEL, questions: [], current: -1, timer: null
+      theme: DEFAULT_THEME, level: DEFAULT_LEVEL, mode: "todos", pairing: 0, teamScore: null, questions: [], current: -1, timer: null
     };
     rooms.set(room.code, room);
     enterRoom(socket, room, data);
@@ -210,14 +244,38 @@ io.on("connection", socket => {
     sendLobby(room);
   });
 
+  socket.on("mode", mode => {
+    const room = myRoomAsHost("lobby");
+    if (!room || !MODES.includes(mode)) return;
+    room.mode = mode;
+    sendLobby(room);
+  });
+
+  // passa para a próxima formação de duplas
+  socket.on("swapTeams", () => {
+    const room = myRoomAsHost("lobby");
+    if (!room || room.mode !== "duplas") return;
+    room.pairing = (room.pairing + 1) % PAIRINGS.length;
+    sendLobby(room);
+  });
+
   socket.on("start", () => {
     const room = myRoomAsHost("lobby");
     if (!room) return;
-    const chosen = themes.get(room.theme).perguntas.filter(question => question.nivel === room.level);
-    room.questions = shuffle(chosen).slice(0, QUESTIONS_PER_GAME);
+    if (room.mode === "duplas" && room.players.size !== TEAM_PLAYERS) return;
+    room.teamScore = { a: 0, b: 0 }; // fica na sala: quem sair não leva os pontos do time
+    const teamGame = room.mode === "duplas";
+    room.questions = teamGame
+      ? mixThemes(room.level, QUESTIONS_TEAM_GAME)
+      : themeQuestions(themes.get(room.theme), room.level).slice(0, QUESTIONS_PER_GAME);
     room.current = -1;
     for (const player of room.players.values()) Object.assign(player, freshStats());
-    nextQuestion(room);
+    if (!teamGame) return nextQuestion(room);
+
+    // no 2x2, primeiro apresenta o confronto
+    room.state = "versus";
+    io.to(room.code).emit("versus", { board: scoreboard(room), seconds: VERSUS_MS / 1000 });
+    room.timer = setTimeout(() => nextQuestion(room), VERSUS_MS);
   });
 
   // o navegador avisa que a pessoa saiu da tela; conta no máximo uma vez por pergunta
@@ -244,6 +302,7 @@ io.on("connection", socket => {
       player.streak++;
       player.bestStreak = Math.max(player.bestStreak, player.streak);
       player.fastest = Math.min(player.fastest ?? seconds, seconds);
+      if (room.mode === "duplas" && player.team) room.teamScore[player.team] += player.gained;
     }
     socket.emit("locked");
     sendAnswered(room);

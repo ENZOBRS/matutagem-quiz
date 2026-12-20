@@ -8,11 +8,12 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<div class="holofotes" aria-hidden="true"><i></i><i></i></div>
 <main>
  <!-- Tela 1: entrar -->
  <section id="home">
   <div class="bandeirinhas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <h1>Matutagem<br>Quiz</h1>
+  <div class="letreiro"><h1>Matutagem<br>Quiz</h1></div>
   <p>Jogue em tempo real com os amigos. Um cria a sala, os outros entram com o código.</p>
   <div class="painel">
    <form id="createForm">
@@ -37,10 +38,15 @@
    <p>Código da sala. Passe pros amigos:</p>
    <div class="codigo" id="roomcode"></div>
   </div>
+  <div class="times hidden" id="teams"></div>
   <ul class="turma" id="players" aria-label="Quem está na sala"></ul>
+  <button class="botao ouro hidden" id="swap">Trocar duplas</button>
   <div class="painel">
+   <div class="rotulo">Modo</div>
+   <div class="grupo" id="modes"></div>
    <div class="rotulo">Tema</div>
    <div class="grupo" id="themes"></div>
+   <p class="aviso hidden" id="mixinfo">No 2x2 são 20 perguntas misturando todos os temas.</p>
    <div class="rotulo">Dificuldade</div>
    <div class="grupo" id="levels"></div>
   </div>
@@ -49,11 +55,36 @@
   <p id="wait"></p>
  </section>
 
+ <!-- Apresentação dos times (2x2) -->
+ <section id="versus" class="hidden">
+  <div class="confronto">
+   <div class="lado-vs time-a" id="vs-a"></div>
+   <div class="vs">VS</div>
+   <div class="lado-vs time-b" id="vs-b"></div>
+  </div>
+  <div class="contagem" id="countdown" aria-live="assertive"></div>
+ </section>
+
  <!-- Tela 3: pergunta -->
  <section id="game" class="hidden">
-  <div class="topo"><span id="count"></span><span class="eu-topo"><span class="mini" id="myavatar"></span><span id="score"></span></span></div>
-  <div class="barra"><i id="timer"></i></div>
-  <h2 class="pergunta" id="question"></h2>
+  <div class="topo">
+   <span class="tema" id="theme"></span>
+   <span id="count"></span>
+   <span class="eu-topo"><span class="mini" id="myavatar"></span><span id="score"></span></span>
+  </div>
+  <div class="luzes" id="progress" aria-hidden="true"></div>
+
+  <!-- cabo de guerra: o laço anda para o lado de quem está ganhando -->
+  <div class="cabo hidden" id="tug">
+   <div class="ponta time-a"><div class="puxadores" id="pull-a"></div><strong id="pts-a">0</strong><span>Vermelho</span></div>
+   <div class="corda"><i class="marca"></i><i class="laco" id="knot"></i></div>
+   <div class="ponta time-b"><div class="puxadores" id="pull-b"></div><strong id="pts-b">0</strong><span>Verde</span></div>
+  </div>
+
+  <div class="palco">
+   <div class="relogio" id="timer"><span id="seconds"></span></div>
+   <h2 class="pergunta" id="question"></h2>
+  </div>
   <div id="opts"></div>
   <p id="msg" aria-live="polite"></p>
   <div class="responderam" id="answered" aria-live="polite"></div>
@@ -62,8 +93,9 @@
 
  <!-- Tela 4: fim de jogo -->
  <section id="end" class="hidden">
-  <h1>Fim de jogo</h1>
+  <div class="letreiro"><h1>Fim de jogo</h1></div>
   <p id="matchinfo"></p>
+  <div class="vencedor hidden" id="teamresult"></div>
   <div class="podio" id="podium"></div>
   <div class="painel">
    <table class="tabela">
