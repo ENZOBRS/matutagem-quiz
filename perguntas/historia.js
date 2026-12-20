@@ -13,6 +13,17 @@ module.exports = {
     { nivel: "facil", pergunta: "Quem foi o líder mais conhecido do Quilombo dos Palmares?", opcoes: ["Tiradentes", "Zumbi", "Lampião", "Antônio Conselheiro"], certa: 1 },
     { nivel: "facil", pergunta: "Que navegador chegou à América em 1492?", opcoes: ["Américo Vespúcio", "Pedro Álvares Cabral", "Vasco da Gama", "Cristóvão Colombo"], certa: 3 },
     { nivel: "facil", pergunta: "Que personagem da Inconfidência Mineira é lembrado em 21 de abril?", opcoes: ["Tiradentes", "Zumbi", "Duque de Caxias", "José Bonifácio"], certa: 0 },
+    // mais perguntas
+    { nivel: "facil", pergunta: "Quem proclamou a independência do Brasil?", opcoes: ["Dom João VI", "Dom Pedro I", "Dom Pedro II", "José Bonifácio"], certa: 1 },
+    { nivel: "facil", pergunta: "Em que período viveram os cavaleiros medievais e seus castelos?", opcoes: ["Idade Média", "Pré-História", "Antiguidade", "Idade Contemporânea"], certa: 0 },
+    { nivel: "facil", pergunta: "Quem já vivia no Brasil antes da chegada dos portugueses?", opcoes: ["Holandeses", "Franceses", "Espanhóis", "Povos indígenas"], certa: 3 },
+    { nivel: "facil", pergunta: "Que metal atraiu muita gente para Minas Gerais no século XVIII?", opcoes: ["Ferro", "Cobre", "Ouro", "Alumínio"], certa: 2 },
+    { nivel: "facil", pergunta: "De que continente vieram as pessoas escravizadas trazidas para o Brasil?", opcoes: ["Ásia", "África", "Europa", "Oceania"], certa: 1 },
+    { nivel: "facil", pergunta: "Que povo antigo criou os Jogos Olímpicos?", opcoes: ["Gregos", "Romanos", "Egípcios", "Persas"], certa: 0 },
+    { nivel: "facil", pergunta: "Quem ficou conhecido como o Rei do Cangaço?", opcoes: ["Corisco", "Padre Cícero", "Luiz Gonzaga", "Lampião"], certa: 3 },
+    { nivel: "facil", pergunta: "Que navio famoso afundou em 1912 depois de bater num iceberg?", opcoes: ["Lusitania", "Bismarck", "Titanic", "Mayflower"], certa: 2 },
+    { nivel: "facil", pergunta: "Que árvore deu nome ao Brasil?", opcoes: ["Ipê", "Pau-brasil", "Jacarandá", "Araucária"], certa: 1 },
+    { nivel: "facil", pergunta: "Como eram chamados os reis do Egito Antigo?", opcoes: ["Faraós", "Césares", "Sultões", "Czares"], certa: 0 },
 
     // ---------- médias ----------
     { nivel: "medio", pergunta: "Quem foi o primeiro presidente do Brasil?", opcoes: ["Getúlio Vargas", "Deodoro da Fonseca", "Dom Pedro II", "Prudente de Morais"], certa: 1 },
@@ -25,6 +36,17 @@ module.exports = {
     { nivel: "medio", pergunta: "Que civilização construiu Machu Picchu?", opcoes: ["Asteca", "Maia", "Inca", "Olmeca"], certa: 2 },
     { nivel: "medio", pergunta: "Em que ano começou a Primeira Guerra Mundial?", opcoes: ["1905", "1914", "1918", "1939"], certa: 1 },
     { nivel: "medio", pergunta: "Quem liderou a independência da Índia defendendo a não violência?", opcoes: ["Nelson Mandela", "Dalai Lama", "Martin Luther King", "Mahatma Gandhi"], certa: 3 },
+    // mais perguntas
+    { nivel: "medio", pergunta: "Em que ano terminou a Segunda Guerra Mundial?", opcoes: ["1944", "1946", "1950", "1945"], certa: 3 },
+    { nivel: "medio", pergunta: "Que presidente ficou conhecido como \"pai dos pobres\"?", opcoes: ["Eurico Dutra", "Washington Luís", "Getúlio Vargas", "João Goulart"], certa: 2 },
+    { nivel: "medio", pergunta: "Em que ano começou a ditadura militar no Brasil?", opcoes: ["1954", "1964", "1968", "1970"], certa: 1 },
+    { nivel: "medio", pergunta: "Em que ano foi promulgada a atual Constituição brasileira?", opcoes: ["1988", "1967", "1985", "1994"], certa: 0 },
+    { nivel: "medio", pergunta: "Que general francês se coroou imperador em 1804?", opcoes: ["Charles de Gaulle", "Robespierre", "La Fayette", "Napoleão Bonaparte"], certa: 3 },
+    { nivel: "medio", pergunta: "Que cidade foi a primeira atingida por uma bomba atômica em guerra?", opcoes: ["Nagasaki", "Tóquio", "Hiroshima", "Osaka"], certa: 2 },
+    { nivel: "medio", pergunta: "Que povo ergueu a cidade de Tenochtitlán?", opcoes: ["Inca", "Asteca", "Maia", "Olmeca"], certa: 1 },
+    { nivel: "medio", pergunta: "Que líder sul-africano passou 27 anos preso e depois virou presidente?", opcoes: ["Nelson Mandela", "Desmond Tutu", "Steve Biko", "Kofi Annan"], certa: 0 },
+    { nivel: "medio", pergunta: "Que imperador governou o Brasil por quase 50 anos?", opcoes: ["Dom Pedro I", "Dom João VI", "Dom Miguel", "Dom Pedro II"], certa: 3 },
+    { nivel: "medio", pergunta: "Em que província aconteceu a Guerra dos Farrapos?", opcoes: ["Pará", "Maranhão", "Rio Grande do Sul", "Bahia"], certa: 2 },
 
     // ---------- difíceis ----------
     { nivel: "dificil", pergunta: "Em que ano os otomanos tomaram Constantinopla?", opcoes: ["1453", "1415", "1492", "1517"], certa: 0 },
@@ -37,5 +59,16 @@ module.exports = {
     { nivel: "dificil", pergunta: "Em que ano caiu o Império Romano do Ocidente?", opcoes: ["376", "410", "1453", "476"], certa: 3 },
     { nivel: "dificil", pergunta: "Quem liderou o arraial de Canudos?", opcoes: ["Padre Cícero", "Antônio Conselheiro", "Frei Caneca", "Lampião"], certa: 1 },
     { nivel: "dificil", pergunta: "Em que ano Martinho Lutero divulgou as 95 teses?", opcoes: ["1453", "1492", "1517", "1545"], certa: 2 },
+    // mais perguntas
+    { nivel: "dificil", pergunta: "Em que ano começou a Insurreição Pernambucana contra os holandeses?", opcoes: ["1624", "1645", "1630", "1661"], certa: 1 },
+    { nivel: "dificil", pergunta: "Que conde governou o Brasil holandês a partir de 1637?", opcoes: ["Maurício de Nassau", "Matias de Albuquerque", "Piet Heyn", "Domingos Calabar"], certa: 0 },
+    { nivel: "dificil", pergunta: "Que frade foi um dos líderes da Confederação do Equador?", opcoes: ["Frei Damião", "Padre Antônio Vieira", "Padre José de Anchieta", "Frei Caneca"], certa: 3 },
+    { nivel: "dificil", pergunta: "Em que ano foi assinada a Magna Carta, na Inglaterra?", opcoes: ["1066", "1348", "1215", "1492"], certa: 2 },
+    { nivel: "dificil", pergunta: "Que tratado selou a paz com a Alemanha após a Primeira Guerra?", opcoes: ["Tratado de Utrecht", "Tratado de Versalhes", "Tratado de Madri", "Tratado de Roma"], certa: 1 },
+    { nivel: "dificil", pergunta: "Em que ano a cidade de Salvador foi fundada?", opcoes: ["1549", "1500", "1532", "1565"], certa: 0 },
+    { nivel: "dificil", pergunta: "Em que ano os bolcheviques tomaram o poder na Rússia?", opcoes: ["1905", "1922", "1929", "1917"], certa: 3 },
+    { nivel: "dificil", pergunta: "Que guerra o Brasil travou entre 1864 e 1870?", opcoes: ["Guerra de Canudos", "Guerra do Contestado", "Guerra do Paraguai", "Guerra da Cisplatina"], certa: 2 },
+    { nivel: "dificil", pergunta: "Em que ano a Lei Eusébio de Queirós proibiu o tráfico de escravizados?", opcoes: ["1831", "1850", "1871", "1885"], certa: 1 },
+    { nivel: "dificil", pergunta: "Que rei francês ficou conhecido como Rei Sol?", opcoes: ["Luís XIV", "Luís XVI", "Henrique IV", "Francisco I"], certa: 0 },
   ],
 };

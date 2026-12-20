@@ -13,6 +13,17 @@ module.exports = {
     { nivel: "facil", pergunta: "Em que país fica a cidade de Tóquio?", opcoes: ["China", "Coreia do Sul", "Tailândia", "Japão"], certa: 3 },
     { nivel: "facil", pergunta: "Qual é a capital da Argentina?", opcoes: ["Córdoba", "Buenos Aires", "Rosário", "Mendoza"], certa: 1 },
     { nivel: "facil", pergunta: "Em quantas regiões o IBGE divide o Brasil?", opcoes: ["5", "4", "6", "7"], certa: 0 },
+    // mais perguntas
+    { nivel: "facil", pergunta: "Qual é a capital de Portugal?", opcoes: ["Porto", "Lisboa", "Coimbra", "Braga"], certa: 1 },
+    { nivel: "facil", pergunta: "Qual é a capital da Itália?", opcoes: ["Roma", "Milão", "Veneza", "Nápoles"], certa: 0 },
+    { nivel: "facil", pergunta: "Em que continente fica o Japão?", opcoes: ["Europa", "África", "Oceania", "Ásia"], certa: 3 },
+    { nivel: "facil", pergunta: "Qual é o rio com maior volume de água do mundo?", opcoes: ["Nilo", "Mississippi", "Amazonas", "Yangtzé"], certa: 2 },
+    { nivel: "facil", pergunta: "Qual é a capital da Bahia?", opcoes: ["Feira de Santana", "Salvador", "Ilhéus", "Porto Seguro"], certa: 1 },
+    { nivel: "facil", pergunta: "Que país tem uma folha de bordo na bandeira?", opcoes: ["Canadá", "Suíça", "Líbano", "Noruega"], certa: 0 },
+    { nivel: "facil", pergunta: "Em que país ficam as pirâmides de Gizé?", opcoes: ["México", "Sudão", "Iraque", "Egito"], certa: 3 },
+    { nivel: "facil", pergunta: "Que oceano banha o litoral do Brasil?", opcoes: ["Pacífico", "Índico", "Atlântico", "Ártico"], certa: 2 },
+    { nivel: "facil", pergunta: "Qual é a capital do Uruguai?", opcoes: ["Assunção", "Montevidéu", "Santiago", "La Paz"], certa: 1 },
+    { nivel: "facil", pergunta: "Qual é a capital da Paraíba?", opcoes: ["João Pessoa", "Campina Grande", "Natal", "Maceió"], certa: 0 },
 
     // ---------- médias ----------
     { nivel: "medio", pergunta: "Qual é a capital da Austrália?", opcoes: ["Sydney", "Camberra", "Melbourne", "Perth"], certa: 1 },
@@ -25,6 +36,17 @@ module.exports = {
     { nivel: "medio", pergunta: "Qual é o menor país do mundo em área?", opcoes: ["Mônaco", "Malta", "San Marino", "Vaticano"], certa: 3 },
     { nivel: "medio", pergunta: "Que rio passa pela cidade de Londres?", opcoes: ["Sena", "Tâmisa", "Danúbio", "Reno"], certa: 1 },
     { nivel: "medio", pergunta: "Qual é a capital da Turquia?", opcoes: ["Istambul", "Esmirna", "Ancara", "Antália"], certa: 2 },
+    // mais perguntas
+    { nivel: "medio", pergunta: "Qual é a capital do Peru?", opcoes: ["Cusco", "Quito", "Arequipa", "Lima"], certa: 3 },
+    { nivel: "medio", pergunta: "Qual é a capital da Grécia?", opcoes: ["Salônica", "Esparta", "Atenas", "Nicósia"], certa: 2 },
+    { nivel: "medio", pergunta: "Qual é a capital do Piauí?", opcoes: ["Parnaíba", "Teresina", "São Luís", "Picos"], certa: 1 },
+    { nivel: "medio", pergunta: "Que país ocupa sozinho quase todo um continente?", opcoes: ["Austrália", "Brasil", "China", "Rússia"], certa: 0 },
+    { nivel: "medio", pergunta: "Em que país fica o Taj Mahal?", opcoes: ["Paquistão", "Irã", "Turquia", "Índia"], certa: 3 },
+    { nivel: "medio", pergunta: "Que grande rio atravessa o Egito de sul a norte?", opcoes: ["Congo", "Níger", "Nilo", "Eufrates"], certa: 2 },
+    { nivel: "medio", pergunta: "Qual é a capital da Colômbia?", opcoes: ["Medellín", "Bogotá", "Cali", "Caracas"], certa: 1 },
+    { nivel: "medio", pergunta: "Que cordilheira separa a Espanha da França?", opcoes: ["Pireneus", "Alpes", "Cárpatos", "Apeninos"], certa: 0 },
+    { nivel: "medio", pergunta: "Cuiabá é a capital de qual estado?", opcoes: ["Mato Grosso do Sul", "Goiás", "Rondônia", "Mato Grosso"], certa: 3 },
+    { nivel: "medio", pergunta: "Que arquipélago no Atlântico pertence a Pernambuco?", opcoes: ["Abrolhos", "Cabo Verde", "Fernando de Noronha", "Açores"], certa: 2 },
 
     // ---------- difíceis ----------
     { nivel: "dificil", pergunta: "Qual é a capital do Cazaquistão?", opcoes: ["Astana", "Almaty", "Tashkent", "Bishkek"], certa: 0 },
@@ -37,5 +59,16 @@ module.exports = {
     { nivel: "dificil", pergunta: "Em que país fica a cidade de Tombuctu?", opcoes: ["Níger", "Chade", "Mauritânia", "Mali"], certa: 3 },
     { nivel: "dificil", pergunta: "Que rio passa por Viena, Budapeste e Belgrado?", opcoes: ["Reno", "Volga", "Danúbio", "Elba"], certa: 2 },
     { nivel: "dificil", pergunta: "Qual estado brasileiro faz fronteira com mais estados?", opcoes: ["Minas Gerais", "Bahia", "Goiás", "Mato Grosso"], certa: 1 },
+    // mais perguntas
+    { nivel: "dificil", pergunta: "Qual é a capital do Marrocos?", opcoes: ["Casablanca", "Rabat", "Marrakech", "Fez"], certa: 1 },
+    { nivel: "dificil", pergunta: "Qual é a capital de Mianmar?", opcoes: ["Naypyidaw", "Yangon", "Mandalay", "Bagan"], certa: 0 },
+    { nivel: "dificil", pergunta: "Em que país fica o monte Kilimanjaro?", opcoes: ["Quênia", "Uganda", "Ruanda", "Tanzânia"], certa: 3 },
+    { nivel: "dificil", pergunta: "Que estreito separa a Espanha do Marrocos?", opcoes: ["Bósforo", "Dover", "Gibraltar", "Messina"], certa: 2 },
+    { nivel: "dificil", pergunta: "Dacar é a capital de qual país?", opcoes: ["Gâmbia", "Senegal", "Mauritânia", "Guiné"], certa: 1 },
+    { nivel: "dificil", pergunta: "Qual é o menor país independente da América do Sul em área?", opcoes: ["Suriname", "Uruguai", "Guiana", "Equador"], certa: 0 },
+    { nivel: "dificil", pergunta: "Qual é a capital da Islândia?", opcoes: ["Oslo", "Helsinque", "Tallinn", "Reykjavik"], certa: 3 },
+    { nivel: "dificil", pergunta: "Que rio faz a divisa entre Alagoas e Sergipe?", opcoes: ["Parnaíba", "Capibaribe", "São Francisco", "Jaguaribe"], certa: 2 },
+    { nivel: "dificil", pergunta: "Que deserto se estende pela Mongólia e pelo norte da China?", opcoes: ["Thar", "Gobi", "Namibe", "Atacama"], certa: 1 },
+    { nivel: "dificil", pergunta: "Qual é a capital de Roraima?", opcoes: ["Boa Vista", "Porto Velho", "Macapá", "Rio Branco"], certa: 0 },
   ],
 };

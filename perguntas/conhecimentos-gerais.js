@@ -13,6 +13,17 @@ module.exports = {
     { nivel: "facil", pergunta: "Quantos anos tem um século?", opcoes: ["10", "50", "1000", "100"], certa: 3 },
     { nivel: "facil", pergunta: "Que cor resulta da mistura de tinta azul com amarela?", opcoes: ["Roxo", "Verde", "Laranja", "Marrom"], certa: 1 },
     { nivel: "facil", pergunta: "Quantas letras tem o alfabeto português atual?", opcoes: ["23", "24", "26", "28"], certa: 2 },
+    // mais perguntas
+    { nivel: "facil", pergunta: "Quantos meses do ano têm 31 dias?", opcoes: ["5", "7", "6", "8"], certa: 1 },
+    { nivel: "facil", pergunta: "Quantos lados tem um pentágono?", opcoes: ["5", "4", "6", "8"], certa: 0 },
+    { nivel: "facil", pergunta: "Que cor resulta da mistura de tinta vermelha com branca?", opcoes: ["Laranja", "Roxo", "Bege", "Rosa"], certa: 3 },
+    { nivel: "facil", pergunta: "Que instrumento usa uma agulha para indicar o norte?", opcoes: ["Régua", "Balança", "Bússola", "Lupa"], certa: 2 },
+    { nivel: "facil", pergunta: "Quantos itens formam uma dúzia?", opcoes: ["10", "12", "15", "20"], certa: 1 },
+    { nivel: "facil", pergunta: "Quem criou a Turma da Mônica?", opcoes: ["Mauricio de Sousa", "Ziraldo", "Monteiro Lobato", "Laerte"], certa: 0 },
+    { nivel: "facil", pergunta: "Qual é a moeda usada na maior parte da União Europeia?", opcoes: ["Libra", "Franco", "Marco", "Euro"], certa: 3 },
+    { nivel: "facil", pergunta: "Como se chama o profissional que faz pães?", opcoes: ["Confeiteiro", "Açougueiro", "Padeiro", "Feirante"], certa: 2 },
+    { nivel: "facil", pergunta: "Quantas horas há em um dia e meio?", opcoes: ["24", "36", "30", "48"], certa: 1 },
+    { nivel: "facil", pergunta: "Qual é o idioma mais falado no México?", opcoes: ["Espanhol", "Português", "Inglês", "Francês"], certa: 0 },
 
     // ---------- médias ----------
     { nivel: "medio", pergunta: "Quantas teclas tem um piano padrão?", opcoes: ["61", "76", "88", "100"], certa: 2 },
@@ -25,6 +36,17 @@ module.exports = {
     { nivel: "medio", pergunta: "Quantas cartas tem um baralho francês, sem os coringas?", opcoes: ["40", "48", "54", "52"], certa: 3 },
     { nivel: "medio", pergunta: "Quem escreveu \"Romeu e Julieta\"?", opcoes: ["William Shakespeare", "Charles Dickens", "Miguel de Cervantes", "Victor Hugo"], certa: 0 },
     { nivel: "medio", pergunta: "Qual é o antônimo de \"efêmero\"?", opcoes: ["Passageiro", "Breve", "Duradouro", "Frágil"], certa: 2 },
+    // mais perguntas
+    { nivel: "medio", pergunta: "Quem escreveu \"O Pequeno Príncipe\"?", opcoes: ["Júlio Verne", "Hans Christian Andersen", "Lewis Carroll", "Antoine de Saint-Exupéry"], certa: 3 },
+    { nivel: "medio", pergunta: "Quem criou o Sítio do Picapau Amarelo?", opcoes: ["Cecília Meireles", "Ana Maria Machado", "Monteiro Lobato", "Ruth Rocha"], certa: 2 },
+    { nivel: "medio", pergunta: "Que número romano representa 100?", opcoes: ["L", "C", "D", "M"], certa: 1 },
+    { nivel: "medio", pergunta: "Bodas de prata comemoram quantos anos de casamento?", opcoes: ["25", "10", "15", "20"], certa: 0 },
+    { nivel: "medio", pergunta: "Quantas cordas tem um violão comum?", opcoes: ["4", "5", "7", "6"], certa: 3 },
+    { nivel: "medio", pergunta: "Em que cidade fica o Museu do Louvre?", opcoes: ["Londres", "Roma", "Paris", "Madri"], certa: 2 },
+    { nivel: "medio", pergunta: "Quem pintou \"A Noite Estrelada\"?", opcoes: ["Claude Monet", "Vincent van Gogh", "Salvador Dalí", "Paul Cézanne"], certa: 1 },
+    { nivel: "medio", pergunta: "Qual é um sinônimo de \"escasso\"?", opcoes: ["Raro", "Abundante", "Comum", "Farto"], certa: 0 },
+    { nivel: "medio", pergunta: "Quantas peças cada jogador tem no começo de uma partida de xadrez?", opcoes: ["12", "18", "20", "16"], certa: 3 },
+    { nivel: "medio", pergunta: "Na mitologia grega, quem é o rei dos deuses?", opcoes: ["Hades", "Cronos", "Zeus", "Apolo"], certa: 2 },
 
     // ---------- difíceis ----------
     { nivel: "dificil", pergunta: "Quantas estrelas tem a bandeira do Brasil?", opcoes: ["21", "27", "23", "26"], certa: 1 },
@@ -37,5 +59,16 @@ module.exports = {
     { nivel: "dificil", pergunta: "Quantas sílabas poéticas tem um verso alexandrino?", opcoes: ["7", "10", "14", "12"], certa: 3 },
     { nivel: "dificil", pergunta: "Que ano é representado pelo número romano MCMXC?", opcoes: ["1890", "1990", "1980", "2010"], certa: 1 },
     { nivel: "dificil", pergunta: "O ouro puro tem quantos quilates?", opcoes: ["18", "20", "24", "22"], certa: 2 },
+    // mais perguntas
+    { nivel: "dificil", pergunta: "Quem escreveu \"Grande Sertão: Veredas\"?", opcoes: ["Graciliano Ramos", "João Guimarães Rosa", "Euclides da Cunha", "Ariano Suassuna"], certa: 1 },
+    { nivel: "dificil", pergunta: "Quantas faces tem um dodecaedro?", opcoes: ["12", "10", "20", "24"], certa: 0 },
+    { nivel: "dificil", pergunta: "Que ano é representado pelo número romano MMXXIV?", opcoes: ["2014", "2026", "1924", "2024"], certa: 3 },
+    { nivel: "dificil", pergunta: "Quem compôs a ópera \"O Guarani\"?", opcoes: ["Heitor Villa-Lobos", "Chiquinha Gonzaga", "Carlos Gomes", "Ernesto Nazareth"], certa: 2 },
+    { nivel: "dificil", pergunta: "Quem esculpiu a estátua \"O Pensador\"?", opcoes: ["Michelangelo", "Auguste Rodin", "Donatello", "Aleijadinho"], certa: 1 },
+    { nivel: "dificil", pergunta: "Quem pintou o quadro \"Abaporu\"?", opcoes: ["Tarsila do Amaral", "Anita Malfatti", "Di Cavalcanti", "Candido Portinari"], certa: 0 },
+    { nivel: "dificil", pergunta: "Qual é o plural de \"cidadão\"?", opcoes: ["Cidadões", "Cidadães", "Cidadãozes", "Cidadãos"], certa: 3 },
+    { nivel: "dificil", pergunta: "Quantos versos tem um soneto?", opcoes: ["10", "12", "14", "16"], certa: 2 },
+    { nivel: "dificil", pergunta: "Como se chama quem coleciona selos?", opcoes: ["Numismata", "Filatelista", "Bibliófilo", "Cinéfilo"], certa: 1 },
+    { nivel: "dificil", pergunta: "Qual é o nome do alfabeto usado na língua russa?", opcoes: ["Cirílico", "Latino", "Grego", "Árabe"], certa: 0 },
   ],
 };
