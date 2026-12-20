@@ -46,8 +46,8 @@
    <div class="grupo" id="modes"></div>
    <div class="rotulo">Tema</div>
    <div class="grupo" id="themes"></div>
-   <p class="aviso hidden" id="mixinfo">No 2x2 são 20 perguntas misturando todos os temas.</p>
-   <div class="rotulo">Dificuldade</div>
+   <p class="aviso hidden" id="mixinfo"></p>
+   <div class="rotulo" id="levelsLabel">Dificuldade</div>
    <div class="grupo" id="levels"></div>
   </div>
   <p class="aviso">Durante a partida, não apague a tela nem troque de aplicativo, senão você pode sair do jogo. Quem sai da tela aparece marcado no placar.</p>
@@ -87,6 +87,14 @@
   </div>
   <div id="opts"></div>
   <p id="msg" aria-live="polite"></p>
+  <p class="valendo hidden" id="stake"></p>
+  <div class="ajudas hidden" id="helps">
+   <button type="button" data-help="skip">Pular</button>
+   <button type="button" data-help="half">Tirar 2</button>
+   <button type="button" data-help="crowd">Ajuda da sala</button>
+   <button type="button" data-help="bet">Dobrar ou nada</button>
+  </div>
+  <ol class="escada hidden" id="ladder" aria-label="Valor das perguntas"></ol>
   <div class="responderam" id="answered" aria-live="polite"></div>
   <ol class="placar" id="rank"></ol>
  </section>
@@ -99,7 +107,7 @@
   <div class="podio" id="podium"></div>
   <div class="painel">
    <table class="tabela">
-    <thead><tr><th>Jogador</th><th>Pontos</th><th>Acertos</th><th>Mais rápida</th></tr></thead>
+    <thead><tr><th>Jogador</th><th id="scoreHead">Pontos</th><th>Acertos</th><th>Mais rápida</th></tr></thead>
     <tbody id="final"></tbody>
    </table>
   </div>

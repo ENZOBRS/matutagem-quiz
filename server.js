@@ -16,11 +16,19 @@ const POINTS_PER_SECOND_LEFT = 4; // bônus de rapidez
 const LEVELS = ["facil", "medio", "dificil"]; // os mesmos nomes usados nas perguntas
 const DEFAULT_LEVEL = "medio";
 const DEFAULT_THEME = "conhecimentos-gerais";
-const MODES = ["todos", "duplas"]; // todos contra todos, ou 2x2
+const MODES = ["todos", "duplas", "milhao"]; // todos contra todos, 2x2 ou Show do Milhão
 const TEAM_PLAYERS = 4; // o 2x2 precisa de exatamente 4
 // com 4 jogadores só existem 3 jeitos de formar as duplas (times "a" e "b")
 const PAIRINGS = [["a", "a", "b", "b"], ["a", "b", "a", "b"], ["a", "b", "b", "a"]];
 const AVATAR_IDS = Object.keys(require("./public/avatares.js"));
+
+// ---------- regras do Show do Milhão ----------
+// quanto vale cada uma das 15 perguntas; acertando todas dá R$ 1 milhão
+const PRIZES = [1000, 2000, 3000, 4000, 5000, 10000, 15000, 20000, 30000, 40000, 60000, 80000, 100000, 130000, 500000];
+const MILLION_SECONDS = 15;
+const BET_SECONDS = 4; // tempo para pedir "dobrar ou nada" antes das alternativas
+const PER_LEVEL = 5;   // 5 fáceis, 5 médias e 5 difíceis
+const HELPS = ["skip", "half", "crowd", "bet"]; // pular, tirar 2, ajuda da sala, dobrar ou nada
 
 // ---------- temas: cada arquivo de perguntas/ vira um ----------
 const themes = new Map();
@@ -89,8 +97,11 @@ const freshStats = () => ({
   hits: 0,       // quantas acertou
   streak: 0,     // acertos seguidos agora
   bestStreak: 0, // maior sequência de acertos
-  fastest: null  // acerto mais rápido, em segundos
+  fastest: null, // acerto mais rápido, em segundos
+  helps: { skip: true, half: true, crowd: true, bet: true } // ajudas que ainda não usou
 });
+
+const secondsFor = room => (room.mode === "milhao" ? MILLION_SECONDS : SECONDS_PER_QUESTION);
 
 // placar dos times, ou null quando é todos contra todos
 const teamScores = room => (room.mode === "duplas" ? room.teamScore : null);
@@ -126,33 +137,72 @@ function nextQuestion(room) {
     io.to(room.code).emit("end", {
       board: scoreboard(room),
       teams: teamScores(room),
-      theme: room.mode === "duplas" ? "Todos os temas" : themes.get(room.theme).tema,
+      theme: room.mode === "todos" ? themes.get(room.theme).tema : "Todos os temas",
+      mode: room.mode,
       level: room.level,
       total: room.questions.length
     });
     return;
   }
-  room.state = "question";
+  for (const player of room.players.values()) {
+    Object.assign(player, { answered: false, gained: 0, right: false, choice: null, skipped: false, bet: false, crowd: false });
+  }
+  const million = room.mode === "milhao";
+  // no Show do Milhão, se alguém ainda tem a aposta, a pergunta aparece antes das alternativas
+  const betting = million && [...room.players.values()].some(player => player.helps.bet);
+  room.state = betting ? "bet" : "question";
   room.startedAt = Date.now();
-  for (const player of room.players.values()) Object.assign(player, { answered: false, gained: 0 });
   // a resposta certa fica só no servidor
   io.to(room.code).emit("question", {
+    mode: room.mode,
     theme: question.tema,
     n: room.current + 1,
     total: room.questions.length,
     text: question.pergunta,
-    opts: question.opcoes,
-    time: SECONDS_PER_QUESTION,
-    teams: teamScores(room)
+    opts: betting ? null : question.opcoes,
+    time: betting ? BET_SECONDS : secondsFor(room),
+    teams: teamScores(room),
+    ladder: million ? PRIZES : null
   });
-  room.timer = setTimeout(() => reveal(room), SECONDS_PER_QUESTION * 1000);
+  room.timer = betting
+    ? setTimeout(() => openOptions(room), BET_SECONDS * 1000)
+    : setTimeout(() => reveal(room), secondsFor(room) * 1000);
+}
+
+// acabou o tempo da aposta: agora aparecem as alternativas
+function openOptions(room) {
+  room.state = "question";
+  room.startedAt = Date.now();
+  io.to(room.code).emit("options", { opts: room.questions[room.current].opcoes, time: secondsFor(room) });
+  room.timer = setTimeout(() => reveal(room), secondsFor(room) * 1000);
+}
+
+// o dinheiro do Show do Milhão só muda na hora da resposta
+function settle(player, prize) {
+  if (player.skipped) return; // pulou: não ganha nem perde
+  const before = player.score;
+  if (player.right) player.score = (before + prize) * (player.bet ? 2 : 1); // apostou e acertou: dobra tudo
+  else player.score = player.bet ? 0 : Math.floor(before / 2);               // errou: metade, ou nada se apostou
+  player.gained = player.score - before; // pode ser negativo
+}
+
+// ajuda da sala: quem pediu vê quantos dos outros marcaram cada alternativa
+function sendCrowd(room) {
+  for (const [id, player] of room.players) {
+    if (!player.crowd) continue;
+    const votes = [0, 0, 0, 0];
+    for (const other of room.players.values()) if (other !== player && other.choice !== null) votes[other.choice]++;
+    io.to(id).emit("crowd", votes);
+  }
 }
 
 function reveal(room) {
   clearTimeout(room.timer);
   room.state = "reveal";
-  // quem errou ou não respondeu perde a sequência
-  for (const player of room.players.values()) if (!player.gained) player.streak = 0;
+  for (const player of room.players.values()) {
+    if (!player.right) player.streak = 0; // quem errou ou não respondeu perde a sequência
+    if (room.mode === "milhao") settle(player, PRIZES[room.current]);
+  }
   io.to(room.code).emit("reveal", { correct: room.questions[room.current].certa, board: scoreboard(room), teams: teamScores(room) });
   room.timer = setTimeout(() => nextQuestion(room), REVEAL_MS);
 }
@@ -265,9 +315,9 @@ io.on("connection", socket => {
     if (room.mode === "duplas" && room.players.size !== TEAM_PLAYERS) return;
     room.teamScore = { a: 0, b: 0 }; // fica na sala: quem sair não leva os pontos do time
     const teamGame = room.mode === "duplas";
-    room.questions = teamGame
-      ? mixThemes(room.level, QUESTIONS_TEAM_GAME)
-      : themeQuestions(themes.get(room.theme), room.level).slice(0, QUESTIONS_PER_GAME);
+    if (room.mode === "milhao") room.questions = LEVELS.flatMap(level => mixThemes(level, PER_LEVEL)); // vai ficando difícil
+    else if (teamGame) room.questions = mixThemes(room.level, QUESTIONS_TEAM_GAME);
+    else room.questions = themeQuestions(themes.get(room.theme), room.level).slice(0, QUESTIONS_PER_GAME);
     room.current = -1;
     for (const player of room.players.values()) Object.assign(player, freshStats());
     if (!teamGame) return nextQuestion(room);
@@ -282,7 +332,7 @@ io.on("connection", socket => {
   socket.on("away", () => {
     const room = currentRoom(socket);
     const player = room?.players.get(socket.id);
-    if (!player || room.state !== "question") return;
+    if (!player || (room.state !== "question" && room.state !== "bet")) return;
     if (player.answered || player.leftAt === room.current) return; // já respondeu: não tem o que colar
     player.leftAt = room.current;
     player.exits++;
@@ -292,21 +342,53 @@ io.on("connection", socket => {
     const room = currentRoom(socket);
     const player = room?.players.get(socket.id);
     if (!player || room.state !== "question" || player.answered) return;
+    if (![0, 1, 2, 3].includes(choice)) return;
     player.answered = true;
+    player.choice = choice;
     if (choice === room.questions[room.current].certa) {
       const seconds = (Date.now() - room.startedAt) / 1000;
-      const secondsLeft = Math.max(0, SECONDS_PER_QUESTION - seconds);
-      player.gained = POINTS_CORRECT + Math.round(secondsLeft * POINTS_PER_SECOND_LEFT);
-      player.score += player.gained;
+      player.right = true;
       player.hits++;
       player.streak++;
       player.bestStreak = Math.max(player.bestStreak, player.streak);
       player.fastest = Math.min(player.fastest ?? seconds, seconds);
-      if (room.mode === "duplas" && player.team) room.teamScore[player.team] += player.gained;
+      // no Show do Milhão não tem bônus de rapidez: o prêmio é contado no reveal
+      if (room.mode !== "milhao") {
+        const secondsLeft = Math.max(0, SECONDS_PER_QUESTION - seconds);
+        player.gained = POINTS_CORRECT + Math.round(secondsLeft * POINTS_PER_SECOND_LEFT);
+        player.score += player.gained;
+        if (room.mode === "duplas" && player.team) room.teamScore[player.team] += player.gained;
+      }
     }
     socket.emit("locked");
     sendAnswered(room);
+    sendCrowd(room);
     revealIfEveryoneAnswered(room);
+  });
+
+  // as ajudas do Show do Milhão: cada uma vale uma vez por partida
+  socket.on("help", kind => {
+    const room = currentRoom(socket);
+    const player = room?.players.get(socket.id);
+    if (!player || room.mode !== "milhao" || !HELPS.includes(kind) || !player.helps[kind]) return;
+    if (player.answered || room.state !== (kind === "bet" ? "bet" : "question")) return;
+    if (kind === "skip" && player.bet) return; // quem apostou não pode fugir pulando
+    if (kind === "crowd" && room.players.size < 2) return; // sozinho não tem sala para ajudar
+
+    player.helps[kind] = false;
+    if (kind === "bet") player.bet = true;
+    if (kind === "crowd") player.crowd = true;
+    if (kind === "skip") Object.assign(player, { skipped: true, answered: true });
+
+    // "tirar 2": o servidor escolhe duas erradas, sem contar qual é a certa
+    const wrong = [0, 1, 2, 3].filter(i => i !== room.questions[room.current].certa);
+    socket.emit("helpUsed", { kind, remove: kind === "half" ? shuffle(wrong).slice(0, 2) : null });
+
+    if (kind === "crowd") sendCrowd(room);
+    if (kind === "skip") {
+      sendAnswered(room);
+      revealIfEveryoneAnswered(room);
+    }
   });
 
   socket.on("again", () => {

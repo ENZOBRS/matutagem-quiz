@@ -3,7 +3,11 @@ const socket = io();
 const $ = id => document.getElementById(id);
 const LEVELS = [{ id: "facil", name: "Fácil" }, { id: "medio", name: "Média" }, { id: "dificil", name: "Difícil" }];
 
-const MODES = [{ id: "todos", name: "Todos contra todos" }, { id: "duplas", name: "Duplas 2x2" }];
+const MODES = [{ id: "todos", name: "Todos contra todos" }, { id: "duplas", name: "Duplas 2x2" }, { id: "milhao", name: "Show do Milhão" }];
+const MODE_NOTES = {
+  duplas: "No 2x2 são 20 perguntas misturando todos os temas.",
+  milhao: "15 perguntas de todos os temas, cada vez mais difíceis, com 15 segundos cada. Vale até R$ 1 milhão."
+};
 const TEAMS = { a: "Vermelho", b: "Verde" };
 
 let timerId = null;
@@ -14,9 +18,18 @@ let results = []; // meu resultado em cada pergunta: "ok" ou "bad" (acende as l�
 let question = { n: 0, total: 0 }; // pergunta em que estamos
 let lastTeams = null; // placar dos times na rodada anterior
 let countdownId = null;
+// Show do Milhão
+let gameMode = "todos";
+let roomSize = 1;      // quantas pessoas estão na sala
+let myMoney = 0;
+let helps = {};        // ajudas que ainda não usei
+let bet = false;       // apostei "dobrar ou nada" nesta pergunta
+let skipped = false;   // pulei esta pergunta
+let phase = "done";    // "bet" (antes das alternativas), "question" ou "done"
+let prize = 0;         // quanto vale a pergunta atual
 
 // cor da etiqueta de cada tema
-const THEME_COLORS = { "Ciência": "#5ee0ff", "Geografia": "#6ee7a8", "História": "#ffab6b", "Conhecimentos gerais": "#ffd23f" };
+const THEME_COLORS = { "Ciência": "#5ee0ff", "Geografia": "#6ee7a8", "História": "#ffab6b", "Conhecimentos gerais": "#ffd23f", "Futebol": "#c6f45a" };
 
 // começa com um boneco sorteado; a pessoa pode trocar
 const avatarIds = Object.keys(AVATARES);
@@ -75,6 +88,15 @@ function drawChoices(box, items, chosen, event) {
     return button;
   }));
 }
+
+// 1500 -> "R$ 1,5 mil"
+function money(value) {
+  const number = n => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  if (value >= 1e6) return `R$ ${number(value / 1e6)} ${value >= 2e6 ? "milhões" : "milhão"}`;
+  if (value >= 1000) return `R$ ${number(value / 1000)} mil`;
+  return `R$ ${value}`;
+}
+const amount = value => (gameMode === "milhao" ? money(value) : `${value} pts`);
 
 // ---------- sala ----------
 
@@ -192,7 +214,9 @@ function scoreRow(player, position, best) {
   fill.style.width = `${(player.score / best) * 100}%`;
   track.append(fill);
   who.append(track);
-  row.append(element("span", "pos", `${position}º`), avatarEl(player.avatar), who, element("span", "pts", `${player.score} pts`));
+  const values = element("span", "valores"); // o ganho da rodada fica em cima do total
+  values.append(element("span", "pts", amount(player.score)));
+  row.append(element("span", "pos", `${position}º`), avatarEl(player.avatar), who, values);
   return row;
 }
 
@@ -201,7 +225,7 @@ function countUp(el, from, to) {
   const start = performance.now();
   const step = now => {
     const progress = Math.min(1, (now - start) / 700);
-    el.textContent = `${Math.round(from + (to - from) * progress)} pts`;
+    el.textContent = amount(Math.round(from + (to - from) * progress));
     if (progress < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -213,7 +237,11 @@ function drawRound(players) {
   const best = Math.max(1, ...players.map(p => p.score));
   // coloca o "+120" de quem pontuou nesta rodada
   const withGain = (row, gained) => {
-    if (gained) row.querySelector(".pts").before(element("span", "ganho", `+${gained}`));
+    if (gained) {
+      const sign = gained > 0 ? "+" : "−";
+      const value = gameMode === "milhao" ? money(Math.abs(gained)) : Math.abs(gained);
+      row.querySelector(".pts").before(element("span", gained > 0 ? "ganho" : "ganho perdeu", sign + value));
+    }
     return row;
   };
   if (calm.matches) return list.replaceChildren(...players.map((p, i) => withGain(scoreRow(p, i + 1, best), p.gained)));
@@ -255,7 +283,7 @@ function drawTable(players, total) {
     who.append(line);
     if (player.team) who.append(element("small", `de-time time-${player.team}`, TEAMS[player.team]));
     if (player.exits) who.append(element("small", "saiu", `saiu da tela ${player.exits}x`));
-    row.append(who, element("td", "", player.score), element("td", "", `${player.hits}/${total}`), element("td", "", secondsText(player.fastest)));
+    row.append(who, element("td", "", gameMode === "milhao" ? money(player.score) : player.score), element("td", "", `${player.hits}/${total}`), element("td", "", secondsText(player.fastest)));
     return row;
   }));
 }
@@ -279,17 +307,21 @@ function drawHighlights(players, total) {
 }
 
 // tema, pódio (ou times), tabela e destaques
-function drawEnd({ board: players, teams, theme, level, total }) {
+function drawEnd({ board: players, teams, theme, level, total, mode }) {
+  gameMode = mode;
+  $("scoreHead").textContent = mode === "milhao" ? "Prêmio" : "Pontos";
   drawTeamResult(players, teams);
   $("podium").classList.toggle("hidden", !!teams);
   const levelName = LEVELS.find(item => item.id === level)?.name.toLowerCase();
-  $("matchinfo").textContent = `Tema: ${theme}. Dificuldade ${levelName}, ${total} perguntas.`;
+  $("matchinfo").textContent = mode === "milhao"
+    ? `Show do Milhão com todos os temas, ${total} perguntas.`
+    : `Tema: ${theme}. Dificuldade ${levelName}, ${total} perguntas.`;
   drawTable(players, total);
   drawHighlights(players, total);
   const steps = [1, 0, 2].filter(i => players[i]).map(i => { // 2º, 1º, 3º
     const player = players[i];
     const step = element("div", `degrau lugar${i + 1}`);
-    step.append(avatarEl(player.avatar), element("span", "nome", displayName(player)), element("span", "pts", `${player.score} pts`));
+    step.append(avatarEl(player.avatar), element("span", "nome", displayName(player)), element("span", "pts", amount(player.score)));
     if (player.exits) step.append(element("small", "saiu", `saiu da tela ${player.exits}x`));
     step.append(element("span", "bloco", `${i + 1}º`));
     return step;
@@ -332,6 +364,57 @@ function startClock(seconds) {
   clearInterval(timerId);
   draw();
   timerId = setInterval(draw, 100);
+}
+
+// ---------- Show do Milhão ----------
+
+// liga e desliga os botões de ajuda conforme o momento da pergunta
+function drawHelps() {
+  const locked = [...$("opts").children].every(button => button.disabled);
+  for (const button of $("helps").children) {
+    const kind = button.dataset.help;
+    const open = kind === "bet"
+      ? phase === "bet" && !bet
+      : phase === "question" && !locked && !(kind === "skip" && bet) && !(kind === "crowd" && roomSize < 2);
+    button.disabled = !(helps[kind] && open);
+    button.classList.toggle("usada", !helps[kind]);
+  }
+}
+
+// o que está em jogo nesta pergunta
+function drawStake() {
+  if (skipped) $("stake").textContent = "Você pulou: seu dinheiro fica como está.";
+  else if (bet) $("stake").textContent = `Dobrar ou nada: acertando, você vai a ${money((myMoney + prize) * 2)}. Errando, fica sem nada.`;
+  else {
+    const wrong = Math.floor(myMoney / 2);
+    $("stake").textContent = `Vale ${money(prize)}. Acertando, você vai a ${money(myMoney + prize)}. Errando, ${myMoney ? `cai para ${money(wrong)}` : "não perde nada"}.`;
+  }
+}
+
+// a escada mostra o valor de cinco perguntas, com a atual no meio
+function drawLadder(ladder) {
+  const first = Math.max(0, Math.min(question.n - 3, ladder.length - 5));
+  $("ladder").replaceChildren(...ladder.slice(first, first + 5).map((value, i) => {
+    const step = first + i;
+    const state = step === question.n - 1 ? "agora" : step < question.n - 1 ? "passou" : "";
+    return element("li", state, money(value).replace("R$ ", ""));
+  }));
+}
+
+// sem a lista de alternativas, mostra quatro faixas fechadas (momento da aposta)
+function drawOptions(opts) {
+  $("opts").replaceChildren(...(opts || ["", "", "", ""]).map((text, i) => {
+    const button = element("button", opts ? "opt" : "opt fechada");
+    button.style.setProperty("--i", i); // cada opção entra um pouco depois da outra
+    button.append(element("span", "num", i + 1), text);
+    button.disabled = !opts;
+    button.onclick = () => {
+      myChoice = i;
+      button.classList.add("mine");
+      socket.emit("answer", i);
+    };
+    return button;
+  }));
 }
 
 // ---------- tela do celular acesa (Wake Lock) ----------
@@ -384,6 +467,7 @@ $("joinForm").onsubmit = event => {
 $("start").onclick = () => socket.emit("start");
 $("swap").onclick = () => socket.emit("swapTeams");
 $("again").onclick = () => socket.emit("again");
+for (const button of $("helps").children) button.onclick = () => socket.emit("help", button.dataset.help);
 
 // ---------- o que o servidor avisa ----------
 
@@ -412,10 +496,17 @@ socket.on("lobby", room => {
   $("roomcode").textContent = room.code;
   const teamMode = room.mode === "duplas";
   drawTeams(room.players, teamMode);
-  // no 2x2 não se escolhe tema: entram todos
-  $("themes").classList.toggle("hidden", teamMode);
-  $("themes").previousElementSibling.classList.toggle("hidden", teamMode);
-  $("mixinfo").classList.toggle("hidden", !teamMode);
+  gameMode = room.mode;
+  roomSize = room.players.length;
+  // no 2x2 e no Show do Milhão não se escolhe tema: entram todos
+  const mixed = room.mode !== "todos";
+  $("themes").classList.toggle("hidden", mixed);
+  $("themes").previousElementSibling.classList.toggle("hidden", mixed);
+  $("mixinfo").classList.toggle("hidden", !mixed);
+  $("mixinfo").textContent = MODE_NOTES[room.mode] || "";
+  // no Show do Milhão a dificuldade sobe sozinha
+  $("levels").classList.toggle("hidden", room.mode === "milhao");
+  $("levelsLabel").classList.toggle("hidden", room.mode === "milhao");
   // no 2x2, a lista solta só mostra quem ficou sem time
   $("players").replaceChildren(...room.players.filter(player => !player.team).map(memberItem));
   inLobby = new Set(room.players.map(player => player.id));
@@ -445,13 +536,21 @@ socket.on("question", data => {
   show("game");
   myChoice = null;
   question = { n: data.n, total: data.total };
+  gameMode = data.mode;
+  const million = gameMode === "milhao";
+  bet = false;
+  skipped = false;
+  phase = data.opts ? "question" : "bet";
   if (data.n === 1) {
-    $("score").textContent = "0 pts";
+    myMoney = 0;
+    helps = { skip: true, half: true, crowd: true, bet: true };
+    $("score").textContent = amount(0);
     results = [];
     lastTeams = null;
   }
   $("myavatar").innerHTML = desenharAvatar(myAvatar);
   $("theme").textContent = data.theme;
+  $("theme").classList.toggle("hidden", million); // no Show do Milhão o jogador não vê o tema
   $("theme").style.setProperty("--cor-tema", THEME_COLORS[data.theme] || "#ffd23f");
   $("count").textContent = `${data.n} de ${data.total}`;
   drawProgress();
@@ -463,24 +562,59 @@ socket.on("question", data => {
   $("msg").className = "";
   $("answered").replaceChildren();
   $("rank").replaceChildren();
-  $("opts").replaceChildren(...data.opts.map((text, i) => {
-    const button = element("button", "opt");
-    button.style.setProperty("--i", i); // cada opção entra um pouco depois da outra
-    button.append(element("span", "num", i + 1), text);
-    button.onclick = () => {
-      myChoice = i;
-      button.classList.add("mine");
-      socket.emit("answer", i);
-    };
-    return button;
-  }));
+  drawOptions(data.opts);
+  for (const id of ["stake", "helps", "ladder"]) $(id).classList.toggle("hidden", !million);
+  if (million) {
+    prize = data.ladder[data.n - 1];
+    drawStake();
+    drawHelps();
+    drawLadder(data.ladder);
+    if (!data.opts) $("msg").textContent = "As alternativas já vêm. Quer dobrar ou nada?";
+  }
   drawTug(data.teams);
   startClock(data.time);
+});
+
+// no Show do Milhão, as alternativas chegam depois do tempo da aposta
+socket.on("options", ({ opts, time }) => {
+  phase = "question";
+  $("msg").textContent = "";
+  drawOptions(opts);
+  drawHelps();
+  startClock(time);
+});
+
+socket.on("helpUsed", ({ kind, remove }) => {
+  helps[kind] = false;
+  const buttons = [...$("opts").children];
+  if (kind === "bet") bet = true;
+  if (kind === "half") {
+    for (const i of remove) {
+      buttons[i].classList.add("fora");
+      buttons[i].disabled = true;
+    }
+  }
+  if (kind === "skip") {
+    skipped = true;
+    for (const button of buttons) button.disabled = true;
+    $("msg").textContent = "Pergunta pulada. Esperando os outros...";
+  }
+  drawStake();
+  drawHelps();
+});
+
+// ajuda da sala: quantos marcaram cada alternativa
+socket.on("crowd", votes => {
+  [...$("opts").children].forEach((button, i) => {
+    button.querySelector(".votos")?.remove();
+    button.append(element("span", "votos", votes[i] === 1 ? "1 voto" : `${votes[i]} votos`));
+  });
 });
 
 socket.on("locked", () => {
   for (const button of $("opts").children) button.disabled = true;
   $("msg").textContent = "Resposta enviada. Esperando os outros...";
+  drawHelps();
 });
 
 socket.on("answered", ({ done, total }) => {
@@ -511,15 +645,21 @@ socket.on("reveal", data => {
   });
   const me = data.board.find(player => player.id === socket.id);
   const right = myChoice === data.correct;
-  results[question.n - 1] = right ? "ok" : "bad";
+  results[question.n - 1] = skipped ? "pulou" : right ? "ok" : "bad";
   drawProgress();
-  if (right) $("msg").textContent = `Acertou! +${me.gained}`;
-  else $("msg").textContent = myChoice === null ? "Acabou o tempo" : "Errou";
-  $("msg").className = right ? "acertou" : "errou";
+  phase = "done";
+  $("stake").classList.add("hidden");
+  $("helps").classList.add("hidden");
+  const missed = myChoice === null ? "Acabou o tempo" : "Errou";
+  if (skipped) $("msg").textContent = "Você pulou";
+  else if (gameMode !== "milhao") $("msg").textContent = right ? `Acertou! +${me.gained}` : missed;
+  else $("msg").textContent = right ? `Acertou! +${money(me.gained)}` : `${missed}. Ficou com ${money(me.score)}`;
+  $("msg").className = skipped ? "" : right ? "acertou" : "errou";
+  if (me) myMoney = me.score;
   drawPullers(data.board);
   drawTug(data.teams);
   drawRound(data.board);
-  if (me) $("score").textContent = `${me.score} pts`;
+  if (me) $("score").textContent = amount(me.score);
 });
 
 socket.on("end", match => {

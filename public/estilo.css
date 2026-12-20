@@ -342,6 +342,33 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ouro); outl
 .responderam p { width: 100%; }
 .ja { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; font-size: 14px; font-weight: 700; background: var(--azul); border-radius: 99px; animation: pula .3s ease-out; }
 
+/* ===== Show do Milhão ===== */
+.valendo { font-size: 14px; font-weight: 700; text-align: center; }
+.ajudas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ajudas button { min-height: 44px; padding: 6px 8px; font-size: 14px; background: var(--azul); border: 2px solid var(--borda); border-radius: 99px; }
+.ajudas button:disabled { opacity: .4; }
+.ajudas button.usada { text-decoration: line-through; }
+/* a aposta chama atenção enquanto dá para pedir */
+.ajudas [data-help="bet"]:not(:disabled) { color: var(--vinho); background: var(--dourado); border-color: var(--ouro-claro); animation: bate 1s ease-in-out infinite; }
+.opt.fechada { --miolo: #0a1668; opacity: .6; }
+.opt.fora { visibility: hidden; }
+.votos { flex: none; margin-left: auto; padding: 2px 8px; font-size: 13px; color: var(--noite); background: var(--ouro-claro); border-radius: 99px; }
+.escada { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 0; padding: 0; list-style: none; }
+.escada li { padding: 10px 2px; text-align: center; white-space: nowrap; font-size: 13px; font-weight: 800; color: var(--vinho); background: var(--dourado); border: 3px solid transparent; border-radius: 10px; opacity: .55; }
+.escada li.passou { opacity: .3; }
+.escada li.agora { opacity: 1; border-color: #fff; box-shadow: 0 0 14px rgba(255, 210, 63, .7); }
+.luzes i.pulou { background: #8fa3ff; }
+.ganho.perdeu { color: #4a0008; background: #ff9aa2; }
+.valores { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
+.valores .ganho { font-size: 12px; }
+
+/* telas baixas: encolhe as alternativas para as ajudas caberem sem rolar */
+@media (max-height: 700px) {
+  .opt.fechada { display: none; }
+  .opt { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+  #opts { gap: 6px; }
+}
+
 /* ===== Placar ===== */
 .placar { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .placar:empty { display: none; }
@@ -441,6 +468,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ouro); outl
   .tema { padding: 4px 8px; font-size: 12px; }
   .eu-topo { font-size: 15px; }
   .pergunta { font-size: 19px; }
+  .escada li { font-size: 11px; }
   .opt { font-size: 16px; padding: 8px 20px; }
 }
 
