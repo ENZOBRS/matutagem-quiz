@@ -58,9 +58,19 @@ function newCode() {
 // jogadores do maior para o menor placar
 function scoreboard(room) {
   return [...room.players]
-    .map(([id, { name, avatar, score, gained, exits }]) => ({ id, name, avatar, score, gained, exits }))
+    .map(([id, { name, avatar, score, gained, exits, hits, bestStreak, fastest }]) =>
+      ({ id, name, avatar, score, gained, exits, hits, bestStreak, fastest }))
     .sort((a, b) => b.score - a.score);
 }
+
+// pontos e estatísticas de um jogador no começo de uma partida
+const freshStats = () => ({
+  score: 0, gained: 0, exits: 0, leftAt: -1,
+  hits: 0,       // quantas acertou
+  streak: 0,     // acertos seguidos agora
+  bestStreak: 0, // maior sequência de acertos
+  fastest: null  // acerto mais rápido, em segundos
+});
 
 function sendLobby(room) {
   io.to(room.code).emit("lobby", {
@@ -81,7 +91,12 @@ function nextQuestion(room) {
   const question = room.questions[room.current];
   if (!question) {
     room.state = "end";
-    io.to(room.code).emit("end", scoreboard(room));
+    io.to(room.code).emit("end", {
+      board: scoreboard(room),
+      theme: themes.get(room.theme).tema,
+      level: room.level,
+      total: room.questions.length
+    });
     return;
   }
   room.state = "question";
@@ -102,6 +117,8 @@ function nextQuestion(room) {
 function reveal(room) {
   clearTimeout(room.timer);
   room.state = "reveal";
+  // quem errou ou não respondeu perde a sequência
+  for (const player of room.players.values()) if (!player.gained) player.streak = 0;
   io.to(room.code).emit("reveal", { correct: room.questions[room.current].certa, board: scoreboard(room) });
   room.timer = setTimeout(() => nextQuestion(room), REVEAL_MS);
 }
@@ -147,7 +164,7 @@ function enterRoom(socket, room, data) {
   leaveRoom(socket); // uma pessoa só fica em uma sala
   room.players.set(socket.id, {
     name: asText(data?.name).slice(0, 16) || "Jogador", avatar: asAvatar(data?.avatar),
-    score: 0, gained: 0, answered: false, exits: 0, leftAt: -1
+    answered: false, ...freshStats()
   });
   socket.join(room.code);
   socket.data.code = room.code;
@@ -199,7 +216,7 @@ io.on("connection", socket => {
     const chosen = themes.get(room.theme).perguntas.filter(question => question.nivel === room.level);
     room.questions = shuffle(chosen).slice(0, QUESTIONS_PER_GAME);
     room.current = -1;
-    for (const player of room.players.values()) Object.assign(player, { score: 0, gained: 0, exits: 0, leftAt: -1 });
+    for (const player of room.players.values()) Object.assign(player, freshStats());
     nextQuestion(room);
   });
 
@@ -219,9 +236,14 @@ io.on("connection", socket => {
     if (!player || room.state !== "question" || player.answered) return;
     player.answered = true;
     if (choice === room.questions[room.current].certa) {
-      const secondsLeft = Math.max(0, SECONDS_PER_QUESTION - (Date.now() - room.startedAt) / 1000);
+      const seconds = (Date.now() - room.startedAt) / 1000;
+      const secondsLeft = Math.max(0, SECONDS_PER_QUESTION - seconds);
       player.gained = POINTS_CORRECT + Math.round(secondsLeft * POINTS_PER_SECOND_LEFT);
       player.score += player.gained;
+      player.hits++;
+      player.streak++;
+      player.bestStreak = Math.max(player.bestStreak, player.streak);
+      player.fastest = Math.min(player.fastest ?? seconds, seconds);
     }
     socket.emit("locked");
     sendAnswered(room);

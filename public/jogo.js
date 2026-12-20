@@ -130,8 +130,46 @@ function drawRound(players) {
 
 // ---------- fim de jogo ----------
 
-// os três primeiros sobem no pódio; o resto fica em lista embaixo
-function drawEnd(players) {
+const secondsText = seconds => (seconds === null ? "—" : `${seconds.toFixed(1).replace(".", ",")} s`);
+
+// tabela com todos os jogadores
+function drawTable(players, total) {
+  $("final").replaceChildren(...players.map((player, i) => {
+    const row = element("tr", player.id === socket.id ? "eu" : "");
+    const who = element("td");
+    const line = element("span", "jogador");
+    line.append(element("span", "pos", `${i + 1}º`), avatarEl(player.avatar, "mini"), element("span", "nome", displayName(player)));
+    who.append(line);
+    if (player.exits) who.append(element("small", "saiu", `saiu da tela ${player.exits}x`));
+    row.append(who, element("td", "", player.score), element("td", "", `${player.hits}/${total}`), element("td", "", secondsText(player.fastest)));
+    return row;
+  }));
+}
+
+// destaques da partida, calculados a partir do placar
+function drawHighlights(players, total) {
+  const hits = players.reduce((sum, player) => sum + player.hits, 0);
+  const items = [["A turma acertou", `${Math.round((hits / (players.length * total)) * 100)}% das respostas`]];
+
+  const quick = players.filter(p => p.fastest !== null).sort((a, b) => a.fastest - b.fastest)[0];
+  if (quick) items.push(["Acerto mais rápido", `${displayName(quick)}, em ${secondsText(quick.fastest)}`]);
+
+  const streak = [...players].sort((a, b) => b.bestStreak - a.bestStreak)[0];
+  if (streak?.bestStreak > 1) items.push(["Maior sequência", `${displayName(streak)}, ${streak.bestStreak} seguidas`]);
+
+  $("highlights").replaceChildren(...items.map(([title, value]) => {
+    const item = element("div");
+    item.append(element("dt", "", title), element("dd", "", value));
+    return item;
+  }));
+}
+
+// tema, pódio, tabela e destaques
+function drawEnd({ board: players, theme, level, total }) {
+  const levelName = LEVELS.find(item => item.id === level)?.name.toLowerCase();
+  $("matchinfo").textContent = `Tema: ${theme}. Dificuldade ${levelName}, ${total} perguntas.`;
+  drawTable(players, total);
+  drawHighlights(players, total);
   const steps = [1, 0, 2].filter(i => players[i]).map(i => { // 2º, 1º, 3º
     const player = players[i];
     const step = element("div", `degrau lugar${i + 1}`);
@@ -141,8 +179,6 @@ function drawEnd(players) {
     return step;
   });
   $("podium").replaceChildren(...steps);
-  const best = Math.max(1, ...players.map(p => p.score));
-  $("final").replaceChildren(...players.slice(3).map((p, i) => scoreRow(p, i + 4, best)));
 }
 
 // chuva de bandeirinhas para comemorar
@@ -329,10 +365,10 @@ socket.on("reveal", data => {
   if (me) $("score").textContent = `${me.score} pts`;
 });
 
-socket.on("end", players => {
+socket.on("end", match => {
   releaseScreen();
   show("end");
-  drawEnd(players);
+  drawEnd(match);
   updateEndScreen();
   celebrate();
 });

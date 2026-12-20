@@ -63,8 +63,15 @@
  <!-- Tela 4: fim de jogo -->
  <section id="end" class="hidden">
   <h1>Fim de jogo</h1>
+  <p id="matchinfo"></p>
   <div class="podio" id="podium"></div>
-  <ol class="placar" id="final"></ol>
+  <div class="painel">
+   <table class="tabela">
+    <thead><tr><th>Jogador</th><th>Pontos</th><th>Acertos</th><th>Mais rápida</th></tr></thead>
+    <tbody id="final"></tbody>
+   </table>
+  </div>
+  <dl class="destaques" id="highlights"></dl>
   <button class="botao vermelho" id="again">Jogar de novo</button>
   <p id="endwait"></p>
  </section>

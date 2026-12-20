@@ -245,6 +245,27 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ouro); outl
 .lugar1 .boneco { width: 88px; height: 88px; filter: drop-shadow(0 0 10px rgba(255, 210, 63, .8)); }
 .lugar1 .bloco { height: 124px; color: var(--vinho); background: var(--dourado); }
 
+/* ===== Tabela e destaques do fim de jogo ===== */
+#end .painel { padding: 10px 8px; }
+.tabela { width: 100%; border-collapse: collapse; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tabela th { padding: 4px; font-size: 12px; color: var(--texto-suave); text-align: right; }
+.tabela td { padding: 8px 4px; text-align: right; white-space: nowrap; border-top: 1px solid rgba(111, 134, 255, .45); }
+.tabela th:first-child, .tabela td:first-child { width: 100%; max-width: 0; text-align: left; } /* o nome ocupa o que sobrar */
+.tabela tr.eu td { color: var(--ouro); }
+.jogador { display: flex; align-items: center; gap: 6px; }
+.tabela .saiu { display: block; }
+
+.destaques { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.destaques div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--azul); border: 2px solid var(--borda); border-radius: 10px; }
+.destaques dt { color: var(--texto-suave); font-weight: 700; }
+.destaques dd { margin: 0; text-align: right; font-weight: 800; color: var(--ouro); }
+
+@media (max-width: 340px) {
+  .tabela { font-size: 13px; }
+  .tabela th { font-size: 11px; }
+  .tabela .mini { display: none; }
+}
+
 .confete {
   position: fixed;
   top: -24px;
