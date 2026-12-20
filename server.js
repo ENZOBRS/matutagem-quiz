@@ -56,7 +56,7 @@ function newCode() {
 // jogadores do maior para o menor placar
 function scoreboard(room) {
   return [...room.players]
-    .map(([id, player]) => ({ id, name: player.name, score: player.score }))
+    .map(([id, player]) => ({ id, name: player.name, score: player.score, exits: player.exits }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -134,7 +134,7 @@ function leaveRoom(socket) {
 function enterRoom(socket, room, name) {
   if (socket.data.code === room.code) return; // já está nesta sala
   leaveRoom(socket); // uma pessoa só fica em uma sala
-  room.players.set(socket.id, { name: name.slice(0, 16) || "Jogador", score: 0, answered: false });
+  room.players.set(socket.id, { name: name.slice(0, 16) || "Jogador", score: 0, answered: false, exits: 0, leftAt: -1 });
   socket.join(room.code);
   socket.data.code = room.code;
   sendLobby(room);
@@ -185,8 +185,18 @@ io.on("connection", socket => {
     const chosen = themes.get(room.theme).perguntas.filter(question => question.nivel === room.level);
     room.questions = shuffle(chosen).slice(0, QUESTIONS_PER_GAME);
     room.current = -1;
-    for (const player of room.players.values()) player.score = 0;
+    for (const player of room.players.values()) Object.assign(player, { score: 0, exits: 0, leftAt: -1 });
     nextQuestion(room);
+  });
+
+  // o navegador avisa que a pessoa saiu da tela; conta no máximo uma vez por pergunta
+  socket.on("away", () => {
+    const room = currentRoom(socket);
+    const player = room?.players.get(socket.id);
+    if (!player || room.state !== "question") return;
+    if (player.answered || player.leftAt === room.current) return; // já respondeu: não tem o que colar
+    player.leftAt = room.current;
+    player.exits++;
   });
 
   socket.on("answer", choice => {

@@ -111,6 +111,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ouro); outl
 .aviso { font-size: 14px; font-weight: 700; color: var(--ouro); }
 
 /* ===== Pergunta ===== */
+/* anti-cola: não deixa selecionar nem copiar a pergunta e as opções */
+#game { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.placar .saiu { display: block; font-size: 13px; opacity: .85; }
 .topo { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; font-size: 17px; }
 #score { color: var(--ouro); white-space: nowrap; }
 .barra { height: 8px; overflow: hidden; background: rgba(255, 255, 255, .25); border-radius: 99px; }

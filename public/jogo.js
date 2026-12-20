@@ -38,7 +38,9 @@ function drawChoices(box, items, chosen, event) {
 function drawScoreboard(list, players) {
   list.replaceChildren(...players.map((player, i) => {
     const row = element("li");
-    row.append(element("span", "", `${i + 1}. ${displayName(player)}`), element("span", "", `${player.score} pts`));
+    const who = element("span", "", `${i + 1}. ${displayName(player)}`);
+    if (player.exits) who.append(element("small", "saiu", `saiu da tela ${player.exits}x`));
+    row.append(who, element("span", "", `${player.score} pts`));
     return row;
   }));
 }
@@ -88,6 +90,13 @@ function releaseScreen() {
 // o navegador solta o Wake Lock quando a pessoa sai da aba: na volta, pede de novo
 document.addEventListener("visibilitychange", () => {
   if (keepAwake && document.visibilityState === "visible") holdScreen();
+});
+
+// ---------- anti-cola ----------
+
+// avisa quando a pessoa vai para outro app ou aba (o servidor decide se conta)
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") socket.emit("away");
 });
 
 // ---------- o que o jogador faz ----------
