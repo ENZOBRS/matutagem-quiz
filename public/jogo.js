@@ -150,6 +150,7 @@ socket.on("question", data => {
   $("count").textContent = `${data.theme} · ${data.n} de ${data.total}`;
   $("question").textContent = data.text;
   $("msg").textContent = "";
+  $("answered").textContent = "";
   $("rank").replaceChildren();
   $("opts").replaceChildren(...data.opts.map((text, i) => {
     const button = element("button", "opt");
@@ -169,8 +170,14 @@ socket.on("locked", () => {
   $("msg").textContent = "Resposta enviada. Esperando os outros...";
 });
 
+socket.on("answered", ({ done, total }) => {
+  const names = done.map(displayName).join(", ");
+  $("answered").textContent = done.length ? `Já responderam (${done.length} de ${total}): ${names}` : "";
+});
+
 socket.on("reveal", data => {
   clearInterval(timerId);
+  $("answered").textContent = "";
   [...$("opts").children].forEach((button, i) => {
     button.disabled = true;
     const number = button.querySelector(".num");

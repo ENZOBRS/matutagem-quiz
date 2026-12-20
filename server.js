@@ -6,7 +6,7 @@ const express = require("express");
 const { Server } = require("socket.io");
 
 // ---------- regras da partida ----------
-const SECONDS_PER_QUESTION = 15;
+const SECONDS_PER_QUESTION = 10;
 const REVEAL_MS = 4000; // pausa mostrando a resposta certa
 const QUESTIONS_PER_GAME = 10;
 const POINTS_CORRECT = 100;
@@ -104,6 +104,13 @@ function reveal(room) {
   room.timer = setTimeout(() => nextQuestion(room), REVEAL_MS);
 }
 
+// conta para a sala quem já respondeu, sem dizer qual opção marcou
+function sendAnswered(room) {
+  const players = [...room.players];
+  const done = players.filter(([, player]) => player.answered).map(([id, player]) => ({ id, name: player.name }));
+  io.to(room.code).emit("answered", { done, total: players.length });
+}
+
 function revealIfEveryoneAnswered(room) {
   const everyone = [...room.players.values()].every(player => player.answered);
   if (room.state === "question" && everyone) reveal(room);
@@ -128,6 +135,7 @@ function leaveRoom(socket) {
   if (room.host === socket.id) room.host = room.players.keys().next().value;
   if (room.state === "lobby") return sendLobby(room);
   io.to(room.code).emit("host", room.host);
+  if (room.state === "question") sendAnswered(room); // o total de jogadores mudou
   revealIfEveryoneAnswered(room); // quem saiu podia ser o único que faltava
 }
 
@@ -209,6 +217,7 @@ io.on("connection", socket => {
       player.score += POINTS_CORRECT + Math.round(secondsLeft * POINTS_PER_SECOND_LEFT);
     }
     socket.emit("locked");
+    sendAnswered(room);
     revealIfEveryoneAnswered(room);
   });
 
